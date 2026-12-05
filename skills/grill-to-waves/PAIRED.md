@@ -33,6 +33,10 @@ of the maps, the **lead map**, also carries what crosses them:
   means the lead map's. A row may name part of a wave: its launch still runs the whole wave, whose
   orchestrator dispatches only the tickets with no open blocker, and a later row takes the rest.
 
+  A note under the table that has a session wait for another repository's process — its heavy gate,
+  say — names the check in a form that cannot match the waiting loop itself, such as `pgrep -f '[j]est'`
+  (`/orchestrate` *Merge the batch*, *A gate that waits on another process*).
+
   A launch **borrows** a repository's working copy when any ticket of the repository wave it runs
   names that repository as `peer:<folder>` in its `runtime:` ([SESSIONS.md](./SESSIONS.md) §2) — any ticket of the whole wave, not
   only those its row names, because the launch runs the whole wave. The borrows are written after its

@@ -5,6 +5,34 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.1.1 — 2026-12-05
+
+A patch release.
+
+### After updating
+
+Nothing to do.
+
+### Changed
+
+- **`orchestrate`:** a gate that waits on another process uses a check that cannot match its own
+  wait loop, such as `pgrep -f '[g]o test'`.
+- **`grill-to-waves`, `PAIRED.md`:** a note under the run order names such a check in that form.
+- **CI and the release workflow** check out with `actions/checkout@v7`.
+
+## 2026-12-05 — a wait loop that cannot find itself
+
+### Changed
+
+- **`orchestrate`, *Merge the batch*:** a gate that waits on another process first (another
+  session's heavy gate, say) uses a check that cannot match its own loop. `pgrep -f` reads every
+  command line, the waiting shell's included, so `until ! pgrep -f 'go test'` never ends: bracket
+  one character of each alternative (`'[g]o test'`), keep the plain words out of the loop's
+  messages, and print what the check matched before the first sleep. Two sessions of one paired run
+  each waited on their own loop before this rule, one of them for more than an hour.
+- **`grill-to-waves`, `PAIRED.md`:** a note under the run order that has a session wait for another
+  repository's process names the check in that form.
+
 ## 2026-11-21 — actions/checkout v7
 
 ### Changed

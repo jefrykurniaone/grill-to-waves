@@ -662,6 +662,17 @@ failures verbatim; attributing a break and judging the tree stay here:
    (Stage 1). Then reset and re-run without them, below. The refused tickets' worktrees go as
    *Record, close, tear down* says for that label.
 
+**A gate that waits on another process** first — another session's heavy gate, under a rule the map
+or the repository states — waits with a check that cannot find itself. `pgrep -f` matches every
+process's whole command line, the waiting shell's own included, so `until ! pgrep -f 'go test'; do
+sleep 10; done` always finds its own loop and never ends; an alternation such as `'jest --shard|next
+build'` finds itself the same way. Bracket one character of each alternative (`pgrep -f '[g]o
+test'`, `'[j]est --shard|[n]ext build'`): the pattern still matches the real process, and no longer
+the text written in the loop. Keep the plain words out of the rest of the loop too: `echo "no jest
+or next build"` in its message is matched by `[n]ext build` all the same. Run the check once in the
+foreground and print what it matched before the loop's first sleep, so a self-match shows at once
+rather than as a wait that never ends.
+
 **A red gate** — a red fast gate at step 2, a red whole gate after the last merge, which points at
 that merge first, or a failed walk row at step 4 — is attributed by reading its failures against
 the batch's diffs, and is reset and re-run without the ticket it points at. That ticket is handed
