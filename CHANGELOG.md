@@ -5,6 +5,40 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.2.0 — 2026-12-07
+
+A minor release: a new skill, and rules that changed in `orchestrate`, `grill-to-waves` and
+`conduct`. The two entries dated 2026-12-07 in `CHANGELOG.md` have the detail.
+
+### After updating
+
+Run the installer again, so `review-request` and the new `conduct` and `orchestrate` scripts are
+installed, then restart the session. `/conduct` lines with `+ watch` keep working; its forge targets
+need `jq`, and `glab` or `gh`.
+
+### Added
+
+- **`review-request`:** reviews someone else's pull or merge request, or answers the review on your
+  own. Every finding and reviewer comment is checked against the code; comments, replies and
+  approvals stay drafts until you say to post them.
+- **`orchestrate/scripts/diff-guard.*`:** fails new comments in code and code files grown past a
+  line cap; the ticket gate, verification and the close run it when the standards in force ask.
+- **`conduct`:** runs any skill's command in a new or existing pane, and a finished grill's launch
+  lines; `/conduct` with no lead map does only that. `scripts/open-slot.*` builds a 2x2 grid,
+  `scripts/read-session.*` reads a session in one call, and `+ effort <level>` sets the effort of
+  the sessions it starts.
+
+### Changed
+
+- **`orchestrate`:** a finding that breaks a written rule is hard at the close; a repeated close
+  reviews only the new diff; a repository whose tickets write no tracked file has no integration
+  branch.
+- **`grill-to-waves`:** a fact in the brief is a claim a scout checks; a question names where its
+  term lives; a ticket's write surface is complete by `git grep`.
+- **`conduct`:** the watcher also covers held sessions, review requests and pipelines; a wake with
+  nothing to decide is one line; work outside the run goes to a side session.
+- **README:** shortened; installer reference moves to `INSTALL.md`, releasing to `RELEASING.md`.
+
 ## 2026-12-07 — a reviewer for requests, a conductor that starts any command, a shorter README
 
 ### Added
