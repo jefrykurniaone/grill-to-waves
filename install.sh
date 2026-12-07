@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the grill-to-waves, orchestrate, conduct, ship-it-to, daily-recap and jira-comment skills
+# Install the grill-to-waves, orchestrate, conduct, ship-it-to, daily-recap, jira-comment and
+# review-request skills
 # and their executor/scout/scribe agents for Claude Code and/or Codex CLI.
 #
 # Claude Code:
@@ -9,6 +10,7 @@
 #   skills/ship-it-to      ->  ~/.claude/skills/ship-it-to
 #   skills/daily-recap     ->  ~/.claude/skills/daily-recap
 #   skills/jira-comment    ->  ~/.claude/skills/jira-comment
+#   skills/review-request  ->  ~/.claude/skills/review-request
 #   agents/*.md            ->  ~/.claude/agents/
 #   statusline/statusline.js   ->  ~/.claude/statusline.js                  (always user scope)
 #   "attribution": { "commit": "", "pr": "" }  ->  ~/.claude/settings.json   (always user scope;
@@ -21,6 +23,7 @@
 #   skills/ship-it-to      ->  ~/.agents/skills/ship-it-to
 #   skills/daily-recap     ->  ~/.agents/skills/daily-recap
 #   skills/jira-comment    ->  ~/.agents/skills/jira-comment
+#   skills/review-request  ->  ~/.agents/skills/review-request
 #   agents/codex/*.toml    ->  ~/.codex/agents/                    (or <project>/.codex/agents/)
 #
 # Both hosts, into the same skills directory as above:
@@ -71,7 +74,7 @@
 set -euo pipefail
 
 REPO="https://github.com/jefrykurniaone/grill-to-waves.git"
-SKILLS=(grill-to-waves orchestrate conduct ship-it-to daily-recap jira-comment)
+SKILLS=(grill-to-waves orchestrate conduct ship-it-to daily-recap jira-comment review-request)
 REQUIRED_MATTPOCOCK_SKILLS=(grilling domain-modeling setup-matt-pocock-skills code-review)
 # Agent definitions this repo used to ship and no longer does. A copy left in the agent directory
 # would keep registering a tier the skills no longer dispatch, so the installer removes it.
@@ -405,8 +408,8 @@ install_claude_statusline() {   # $1 source file, $2 user ~/.claude, $3 backup r
 if sed --binary -e '' </dev/null >/dev/null 2>&1; then CODEX_SED=(sed --binary); else CODEX_SED=(sed); fi
 codexify_skill_text() {
   LC_ALL=C "${CODEX_SED[@]}" -E \
-    -e 's#(^|[^[:alnum:]_./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|setup-matt-pocock-skills|grilling|domain-modeling)([^[:alnum:]_/-]|$)#\1$\2\3#g' \
-    -e 's#(^|[^[:alnum:]_./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|setup-matt-pocock-skills|grilling|domain-modeling)([^[:alnum:]_/-]|$)#\1$\2\3#g' \
+    -e 's#(^|[^[:alnum:]_./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|review-request|setup-matt-pocock-skills|grilling|domain-modeling)([^[:alnum:]_/-]|$)#\1$\2\3#g' \
+    -e 's#(^|[^[:alnum:]_./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|review-request|setup-matt-pocock-skills|grilling|domain-modeling)([^[:alnum:]_/-]|$)#\1$\2\3#g' \
     -e 's#\.claude([/\\])(worktrees|scratch)#.codex\1\2#g' \
     -e '/^disable-model-invocation: true[[:space:]]*$/d'
 }
@@ -718,10 +721,12 @@ step "Done."
 [ "$DO_CLAUDE" = 1 ] && note "Claude Code: a run across several repositories is driven from one herdr pane with  /conduct"
 [ "$DO_CLAUDE" = 1 ] && note "Claude Code: end the day with  /daily-recap  for the team recap"
 [ "$DO_CLAUDE" = 1 ] && note "Claude Code: once a fix has moved, draft its ticket comment with  /jira-comment"
+[ "$DO_CLAUDE" = 1 ] && note "Claude Code: review a pull or merge request, or answer the review on your own, with  /review-request"
 [ "$DO_CODEX" = 1 ] && note "Codex CLI: restart Codex, then run  \$grill-to-waves , later  \$orchestrate , and  \$ship-it-to stg|prd  to promote"
 [ "$DO_CODEX" = 1 ] && note "Codex CLI: a run across several repositories is driven from one herdr pane with  \$conduct"
 [ "$DO_CODEX" = 1 ] && note "Codex CLI: end the day with  \$daily-recap  for the team recap"
 [ "$DO_CODEX" = 1 ] && note "Codex CLI: once a fix has moved, draft its ticket comment with  \$jira-comment"
+[ "$DO_CODEX" = 1 ] && note "Codex CLI: review a pull or merge request, or answer the review on your own, with  \$review-request"
 [ "$DO_CODEX" = 1 ] && note "Codex dispatches executors with spawn_agent; the custom agents pin model and reasoning effort per tier."
 
 # The pipeline requires setup-matt-pocock-skills (Stage 0), grilling and domain-modeling (Stage 1),

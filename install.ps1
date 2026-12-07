@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-Install the grill-to-waves, orchestrate, conduct, ship-it-to, daily-recap and jira-comment skills
+Install the grill-to-waves, orchestrate, conduct, ship-it-to, daily-recap, jira-comment and
+review-request skills
 and their executor/scout/scribe agents for Claude Code and/or Codex CLI.
 
 .DESCRIPTION
@@ -11,6 +12,7 @@ Claude Code:
   skills/ship-it-to      ->  ~/.claude/skills/ship-it-to
   skills/daily-recap     ->  ~/.claude/skills/daily-recap
   skills/jira-comment    ->  ~/.claude/skills/jira-comment
+  skills/review-request  ->  ~/.claude/skills/review-request
   agents/*.md            ->  ~/.claude/agents/
   statusline/statusline.js   ->  ~/.claude/statusline.js                   (always user scope)
   "attribution": { "commit": "", "pr": "" }  ->  ~/.claude/settings.json   (always user scope;
@@ -23,6 +25,7 @@ Codex CLI:
   skills/ship-it-to      ->  ~/.agents/skills/ship-it-to
   skills/daily-recap     ->  ~/.agents/skills/daily-recap
   skills/jira-comment    ->  ~/.agents/skills/jira-comment
+  skills/review-request  ->  ~/.agents/skills/review-request
   agents/codex/*.toml    ->  ~/.codex/agents/                     (or <project>/.codex/agents/)
 
 Both hosts, into the same skills directory as above:
@@ -122,7 +125,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $Repo = 'https://github.com/jefrykurniaone/grill-to-waves.git'
-$Skills = @('grill-to-waves', 'orchestrate', 'conduct', 'ship-it-to', 'daily-recap', 'jira-comment')
+$Skills = @('grill-to-waves', 'orchestrate', 'conduct', 'ship-it-to', 'daily-recap', 'jira-comment', 'review-request')
 $RequiredMattPocockSkills = @('grilling', 'domain-modeling', 'setup-matt-pocock-skills', 'code-review')
 # Agent definitions this repo used to ship and no longer does. A copy left in the agent directory
 # would keep registering a tier the skills no longer dispatch, so the installer removes it.
@@ -467,7 +470,7 @@ function Install-ClaudeStatusLine([string]$Source, [string]$ClaudeUserHome, [str
 function ConvertTo-CodexSkillText([string]$Text) {
     # Slash commands -> Codex skill mentions.
     # A path segment (`../grill-to-waves/DEFAULTS.md`, `skills/grill-to-waves`) is left alone.
-    $Text = [regex]::Replace($Text, '(?<![\w./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|setup-matt-pocock-skills|grilling|domain-modeling)(?![\w/-])', '$$$1')
+    $Text = [regex]::Replace($Text, '(?<![\w./\\-])/(orchestrate|conduct|grill-to-waves|ship-it-to|daily-recap|jira-comment|review-request|setup-matt-pocock-skills|grilling|domain-modeling)(?![\w/-])', '$$$1')
     # The agent directory inside the repository.
     $Text = [regex]::Replace($Text, '\.claude([/\\])(worktrees|scratch)', '.codex$1$2')
     # Codex reads only `name` and `description` from the frontmatter; agents/openai.yaml carries the
@@ -833,12 +836,14 @@ if ($doClaude) {
     Write-Note 'Claude Code: a run across several repositories is driven from one herdr pane with  /conduct'
     Write-Note 'Claude Code: end the day with  /daily-recap  for the team recap'
     Write-Note 'Claude Code: once a fix has moved, draft its ticket comment with  /jira-comment'
+    Write-Note 'Claude Code: review a pull or merge request, or answer the review on your own, with  /review-request'
 }
 if ($doCodex) {
     Write-Note 'Codex CLI: restart Codex, then run  $grill-to-waves , later  $orchestrate , and  $ship-it-to stg|prd  to promote'
     Write-Note 'Codex CLI: a run across several repositories is driven from one herdr pane with  $conduct'
     Write-Note 'Codex CLI: end the day with  $daily-recap  for the team recap'
     Write-Note 'Codex CLI: once a fix has moved, draft its ticket comment with  $jira-comment'
+    Write-Note 'Codex CLI: review a pull or merge request, or answer the review on your own, with  $review-request'
     Write-Note 'Codex dispatches executors with spawn_agent; the custom agents pin model and reasoning effort per tier.'
 }
 

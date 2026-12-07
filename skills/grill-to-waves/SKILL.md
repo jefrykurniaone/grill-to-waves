@@ -57,8 +57,8 @@ Done when: every repository's tracker is named and carries the label vocabulary.
 
 Call the Skill tool for `/grilling` on the user's raw input, and again for `/domain-modeling`
 whenever vocabulary is in play; naming a skill in prose does not reliably load it. Both are
-**required** — see [README](../../README.md); if either is missing, stop and install it (the README
-says how on each host) rather than improvising a grill.
+**required**; if either is missing, stop and install it (the repository's `INSTALL.md`, *The Matt Pocock
+skill collection*, says how on each host) rather than improvising a grill.
 Facts are yours to find: dispatch `scout-haiku-medium` (one known thing), `scout-sonnet-high` (a
 sweep), `scout-opus-medium` (one precise judgment over narrow evidence) or `scout-opus-high` (a broad
 or uncertain analysis) for anything the codebase or live state can answer, and put only decisions
