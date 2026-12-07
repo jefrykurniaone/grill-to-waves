@@ -1,62 +1,121 @@
 #!/usr/bin/env bash
-# Wait until one of several herdr agents settles after a known state change, then print its state.
+# Wait until one of several targets settles, then print which one and how.
 #
-# Read-only. One process watches every session given as <name>:<after-seq>. Each poll reads
-# `herdr agent get <name>` for each of them. A session has settled when its state_change_seq is above
-# its <after-seq> and its status is idle, done, blocked or unknown. The watcher then prints
-# `settled <name>` and herdr's JSON for that session, and exits 0.
+# Read-only. One process watches every target given, polling each of them:
+#   <name>:<after-seq>        a herdr agent in flight: settles when its state_change_seq is above
+#                             <after-seq> and its status is idle, done, blocked or unknown. When an
+#                             idle or done session's last outcome line on screen is
+#                             `orchestrate: waiting on executors`, that is a pause, not a settle: the
+#                             watcher takes that number as the new baseline and keeps waiting.
+#   <name>:<after-seq>:held   a held herdr agent: settles at any state change after <after-seq>,
+#                             which is the user answering or resuming it in its pane.
+#   <folder>!<n>              review request <n> of the repository in <folder>, on GitLab or GitHub
+#                             as its origin remote says: settles when it is merged or closed.
+#   <folder>@<sha>            the pipeline of the full commit <sha> there: settles when it finishes.
 #
-# A pause is not a settle. When an idle or done session's last outcome line on screen is
-# `orchestrate: waiting on executors`, the watcher takes that sequence number as the session's new
-# baseline and keeps waiting, so the caller is not woken to do nothing.
+# On a settle it prints `settled <name> <status>` and herdr's JSON for an agent, `settled <target>
+# merged` and `commit <sha>` (the commit it left on its target branch) or `settled <target> closed`
+# for a review request, and `settled <target> <status>` and `url <url>` for a pipeline, then exits 0. A change that happened before the watcher started is caught on the first
+# poll. Exits 1 with `gone <name>` and herdr's error when an agent is gone, or `unreadable <target>`
+# and the forge's error after three failed reads in a row; 2 on a malformed argument; and 3 with
+# `timeout` when the timeout runs out (0 waits indefinitely). Forge targets need jq, and gh or glab.
 #
-# A change that happened before the watcher started is caught on the first poll, so no settle is lost
-# between the caller's read and the watcher. Exits 1 with `gone <name>` and herdr's error when an
-# agent is gone, 2 on a malformed argument, and 3 with `timeout` when the timeout runs out (0 waits
-# indefinitely).
-#
-#   ./scripts/watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <name>:<after-seq> ...
+#   ./scripts/watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <target> ...
 set -u
 
 usage() {
-  echo "usage: watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <name>:<after-seq> ..." >&2
+  echo "usage: watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <target> ..." >&2
+  exit 2
+}
+
+malformed() {
+  echo "watch.sh: '$1' $2" >&2
   exit 2
 }
 
 interval=60
 timeout=3600
 lines=25
-names=()
+max_failures=3
+targets=()
+kinds=()
+refs=()
 afters=()
+forges=()
+hosts=()
+paths=()
+failures=()
+
+is_number() {
+  case "$1" in '' | *[!0-9]*) return 1 ;; esac
+}
+
+remote_of() {
+  local url rest host path forge
+  url="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 1
+  case "$url" in
+    *://*) rest="${url#*://}" && rest="${rest#*@}" && host="${rest%%/*}" && path="${rest#*/}" ;;
+    *:*) rest="${url#*@}" && host="${rest%%:*}" && path="${rest#*:}" ;;
+    *) return 1 ;;
+  esac
+  host="${host%%:*}"
+  path="${path%/}"
+  path="${path%.git}"
+  if [ "$host" = github.com ]; then forge=github; else forge=gitlab; fi
+  printf '%s %s %s\n' "$forge" "$host" "$path"
+}
+
+add_target() {
+  targets+=("$1")
+  kinds+=("$2")
+  refs+=("$3")
+  afters+=("$4")
+  forges+=("${5:-}")
+  hosts+=("${6:-}")
+  paths+=("${7:-}")
+  failures+=(0)
+}
+
+add_forge_target() {
+  local remote forge host path
+  command -v jq >/dev/null 2>&1 || malformed "$1" "needs jq: https://jqlang.github.io/jq/"
+  remote="$(remote_of "$3")" || malformed "$1" "names no folder with an origin remote"
+  read -r forge host path <<<"$remote"
+  add_target "$1" "$2" "$3" "$4" "$forge" "$host" "$path"
+}
+
+add_agent_target() {
+  local pair="${1%:held}" kind=$2
+  is_number "${pair##*:}" || malformed "$1" "is not <name>:<after-seq>[:held]"
+  add_target "$1" "$kind" "${pair%:*}" "${pair##*:}"
+}
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --interval | --timeout | --lines)
-      [ "$#" -ge 2 ] || usage
-      case "$2" in '' | *[!0-9]*) usage ;; esac
+      if [ "$#" -lt 2 ] || ! is_number "$2"; then usage; fi
       case "$1" in
         --interval) interval="$2" ;;
         --timeout) timeout="$2" ;;
         --lines) lines="$2" ;;
       esac
-      shift 2
-      ;;
-    ?*:*)
-      seq="${1##*:}"
-      case "$seq" in
-        '' | *[!0-9]*)
-          echo "watch.sh: '$1' is not <name>:<after-seq>" >&2
-          exit 2
-          ;;
-      esac
-      names+=("${1%:*}")
-      afters+=("$seq")
       shift
       ;;
+    ?*@*)
+      [[ "${1##*@}" =~ ^[0-9a-f]{40}$ ]] || malformed "$1" "is not <folder>@<full commit sha>"
+      add_forge_target "$1" pipeline "${1%@*}" "${1##*@}"
+      ;;
+    ?*!*)
+      is_number "${1##*!}" || malformed "$1" "is not <folder>!<review request number>"
+      add_forge_target "$1" review "${1%!*}" "${1##*!}"
+      ;;
+    ?*:*:held) add_agent_target "$1" held ;;
+    ?*:*) add_agent_target "$1" agent ;;
     *) usage ;;
   esac
+  shift
 done
-[ "${#names[@]}" -gt 0 ] || usage
+[ "${#targets[@]}" -gt 0 ] || usage
 
 # True when the last outcome line on the session's screen is the pause line.
 paused() {
@@ -66,31 +125,98 @@ paused() {
   [ "$last" = 'orchestrate: waiting on executors' ]
 }
 
-started="$(date +%s)"
-
-while :; do
-  for i in "${!names[@]}"; do
-    name="${names[$i]}"
-    if ! out="$(herdr agent get "$name" 2>&1)"; then
-      printf 'gone %s\n%s\n' "$name" "$out"
-      exit 1
-    fi
-    # herdr prints one compact JSON object; each field occurs once in an agent's state.
-    seq="$(printf '%s' "$out" | sed -n 's/.*"state_change_seq":[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
-    status="$(printf '%s' "$out" | sed -n 's/.*"agent_status":[[:space:]]*"\([a-z_]*\)".*/\1/p')"
-    [ -n "$seq" ] && [ "$seq" -gt "${afters[$i]}" ] || continue
+poll_agent() {
+  local i=$1 name="${refs[$1]}" out seq status
+  if ! out="$(herdr agent get "$name" 2>&1)"; then
+    printf 'gone %s\n%s\n' "$name" "$out"
+    exit 1
+  fi
+  seq="$(printf '%s' "$out" | sed -n 's/.*"state_change_seq":[[:space:]]*\([0-9][0-9]*\).*/\1/p')"
+  status="$(printf '%s' "$out" | sed -n 's/.*"agent_status":[[:space:]]*"\([a-z_]*\)".*/\1/p')"
+  [ -n "$seq" ] && [ "$seq" -gt "${afters[$i]}" ] || return 1
+  if [ "${kinds[$i]}" = agent ]; then
     case "$status" in
       idle | done)
         if paused "$name"; then
           afters[i]="$seq"
-          continue
+          return 1
         fi
         ;;
       blocked | unknown) ;;
-      *) continue ;;
+      *) return 1 ;;
     esac
-    printf 'settled %s\n%s\n' "$name" "$out"
-    exit 0
+  fi
+  printf 'settled %s %s\n%s\n' "$name" "$status" "$out"
+}
+
+forge_api() {
+  if [ "${forges[$1]}" = github ]; then
+    gh api --hostname "${hosts[$1]}" "repos/${paths[$1]}/$2" 2>&1
+  else
+    glab api --hostname "${hosts[$1]}" "projects/${paths[$1]//\//%2F}/$2" 2>&1
+  fi
+}
+
+review_filter='
+  if .merged == true or .state == "merged" then
+    "merged \(.merge_commit_sha // .squash_commit_sha // .sha // "")"
+  elif .state == "closed" then "closed -"
+  else "open -" end'
+
+# shellcheck disable=SC2016
+pipeline_filter='
+  def finished: test("^(success|failed|canceled|skipped|manual)$");
+  def outcome($runs):
+    first($runs[] | select(.conclusion | test("^(success|skipped|neutral)$") | not))
+    // $runs[0] | "\(.conclusion) \(.html_url)";
+  if type == "array" then
+    (.[0] // {status: "none"}) | if (.status | finished) then "\(.status) \(.web_url)" else "running -" end
+  else
+    .workflow_runs as $runs
+    | if ($runs | length) == 0 then "running -"
+      elif any($runs[]; .status != "completed" and .status != "waiting") then "running -"
+      elif any($runs[]; .status == "waiting") then "waiting \(first($runs[] | select(.status == "waiting")).html_url)"
+      else outcome($runs) end
+  end'
+
+forge_state() {
+  local i=$1 out path filter
+  case "${forges[$i]}:${kinds[$i]}" in
+    github:review) path="pulls/${afters[$i]}" filter="$review_filter" ;;
+    gitlab:review) path="merge_requests/${afters[$i]}" filter="$review_filter" ;;
+    github:pipeline) path="actions/runs?head_sha=${afters[$i]}&per_page=100" filter="$pipeline_filter" ;;
+    gitlab:pipeline) path="pipelines?sha=${afters[$i]}&per_page=1" filter="$pipeline_filter" ;;
+  esac
+  out="$(forge_api "$i" "$path")" && printf '%s' "$out" | jq -r "$filter" 2>/dev/null && return 0
+  printf '%s\n' "$out"
+  return 1
+}
+
+poll_forge() {
+  local i=$1 out state detail
+  if ! out="$(forge_state "$i")"; then
+    failures[i]=$((failures[i] + 1))
+    [ "${failures[$i]}" -lt "$max_failures" ] && return 1
+    printf 'unreadable %s\n%s\n' "${targets[$i]}" "$out"
+    exit 1
+  fi
+  failures[i]=0
+  read -r state detail <<<"$out"
+  case "$state" in open | running | '') return 1 ;; esac
+  printf 'settled %s %s\n' "${targets[$i]}" "$state"
+  [ "${kinds[$i]}" = review ] && [ "$state" = merged ] && printf 'commit %s\n' "$detail"
+  [ "${kinds[$i]}" = pipeline ] && printf 'url %s\n' "$detail"
+  return 0
+}
+
+started="$(date +%s)"
+
+while :; do
+  for i in "${!targets[@]}"; do
+    case "${kinds[$i]}" in
+      agent | held) poll_agent "$i" && exit 0 ;;
+      *) poll_forge "$i" && exit 0 ;;
+    esac
   done
   if [ "$timeout" -gt 0 ] && [ $(($(date +%s) - started)) -ge "$timeout" ]; then
     echo timeout
