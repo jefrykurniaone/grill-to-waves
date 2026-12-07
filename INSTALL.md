@@ -45,6 +45,7 @@ Claude Code                          Codex CLI
 ~/.claude/skills/ship-it-to/         ~/.agents/skills/ship-it-to/
 ~/.claude/skills/daily-recap/        ~/.agents/skills/daily-recap/
 ~/.claude/skills/jira-comment/       ~/.agents/skills/jira-comment/
+~/.claude/skills/review-request/     ~/.agents/skills/review-request/
 ~/.claude/skills/<matt-pocock>/      ~/.agents/skills/<matt-pocock>/      one folder per skill
 ~/.claude/agents/*.md                ~/.codex/agents/*.toml
 ~/.claude/statusline.js
@@ -218,7 +219,7 @@ it is set, because a map's in-flight ceiling must not exceed it.
 
 The skill text in this repo is written in Claude Code's vocabulary. For Codex the installer
 rewrites, and only rewrites: `/orchestrate`, `/conduct`, `/grill-to-waves`, `/ship-it-to`,
-`/daily-recap`, `/jira-comment`, `/setup-matt-pocock-skills`, `/grilling` and `/domain-modeling` to
+`/daily-recap`, `/jira-comment`, `/review-request`, `/setup-matt-pocock-skills`, `/grilling` and `/domain-modeling` to
 Codex `$` mentions; `.claude/worktrees` and `.claude/scratch` to `.codex/…`; and it drops the
 `disable-model-invocation` line, whose Codex equivalent is each skill's `agents/openai.yaml`
 (`allow_implicit_invocation: false`).

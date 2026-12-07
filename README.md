@@ -2,7 +2,7 @@
 
 Skills and agent definitions for delivering software with coding agents, on Claude Code and Codex
 CLI: a three-skill pipeline that plans, executes and promotes, a conductor for runs that span several
-repositories, and two reporting skills.
+repositories, a reviewer for pull and merge requests, and two reporting skills.
 
 | Skill | What it does |
 |---|---|
@@ -10,6 +10,7 @@ repositories, and two reporting skills.
 | `/orchestrate` | Executes the map: dispatches ticket executors as subagents, verifies their work itself, merges each wave under one gate, and closes with one review request to the base branch. |
 | `/ship-it-to stg\|prd` | Promotes what landed: reads the repository's promotion contract and branch protections, gates a pivot, names whose commits travel, opens the request. |
 | `/conduct` | Drives one run across several repositories from a [herdr](https://herdr.dev) pane: starts `/orchestrate` in each repository in run order and relays every decision to you. |
+| `/review-request` | Reviews someone else's pull or merge request, or answers the review on your own: checks every claim against the code, fixes what a reviewer rightly asks, and drafts each comment or reply for you to post. |
 | `/daily-recap` | Drafts the end-of-day Done / Next / Blocker recap from the day's commits and agent sessions. |
 | `/jira-comment` | Drafts the Jira comment for a ticket whose fix has moved: state, cause and fix, retest steps, what was verified. |
 
@@ -66,6 +67,8 @@ Once the work has reached the base branch, and around it:
 ```
 /ship-it-to stg                     # or prd; stops where the forge reserves the merge to another role
 /jira-comment SHOP-412              # or no argument: the keys come from the branch and the commits
+/review-request <request>           # review someone else's pull or merge request
+/review-request respond             # answer the review on the current branch's request
 /daily-recap                        # or yesterday, or a date
 ```
 
@@ -95,6 +98,7 @@ A repository's own `CLAUDE.md` or `AGENTS.md` (its gate, its seams, its hard rul
 | `skills/grill-to-waves/` | The seven-stage planning pipeline. `SESSIONS.md`: write surfaces, the collision rule, worktrees. `PAIRED.md`: runs across repositories. `TRACKERS.md`: GitHub, GitLab and local markdown. `DEFAULTS.md`: the model floor, the effort ladder, the Fable tier. |
 | `skills/orchestrate/` | Dispatch, verification, the merge gate and the close. `CLAIMS.md`, `BORROWING.md`, `HOSTS.md` and `LANDED.md` are read only on their branch. `scripts/diff-guard.*` flags new comments and files grown past a line cap. |
 | `skills/conduct/` | The conductor. `scripts/watch.*` waits for a session, review request or pipeline to settle, `read-session.*` reads a session in one call, `open-slot.*` opens a pane in the 2x2 grid. |
+| `skills/review-request/` | Review and respond; `FORGE.md` holds the GitHub and GitLab commands it reads and posts with. |
 | `skills/ship-it-to/`, `skills/daily-recap/`, `skills/jira-comment/` | Promotion, the daily recap (`scripts/collect-evidence.*`), the ticket comment. |
 | `agents/` | Eight ticket executors, one per tier and effort, four read-only scouts, the clerk and `vault-scribe`. `agents/codex/*.toml` holds the same fourteen for Codex. |
 | `statusline/statusline.js` | Claude Code statusline: the model, the context used, and the 5h and 7d limits with their reset times. |

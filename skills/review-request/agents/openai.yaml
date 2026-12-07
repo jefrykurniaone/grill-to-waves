@@ -1,0 +1,10 @@
+# Codex CLI skill metadata. Claude Code ignores this file; it reads only SKILL.md.
+# `allow_implicit_invocation: false` is the Codex equivalent of SKILL.md's
+# `disable-model-invocation: true`: the skill runs only when the user types `$review-request`.
+interface:
+  display_name: "Review request"
+  short_description: "Review someone else's request, or answer the review on your own"
+  default_prompt: "Use $review-request to review a pull or merge request — pass its URL or number, or respond for your own."
+
+policy:
+  allow_implicit_invocation: false
