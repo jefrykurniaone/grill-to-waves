@@ -5,6 +5,31 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## 2026-12-07 — a reviewer for requests, a conductor that starts any command, a shorter README
+
+### Added
+
+- **`review-request`:** reviews someone else's pull or merge request, or answers the review on
+  your own. It checks out the head, checks every finding and every reviewer comment against the
+  code, fixes and pushes what a reviewer rightly asks, and keeps every comment, reply and approval
+  a draft until you say to post it. It resolves no thread and changes no draft flag; a fix that
+  reaches past its comment goes to you as a proposal. `FORGE.md` holds the GitHub and GitLab
+  commands.
+- **`conduct`, *Commands*:** ask the conductor to run any skill's command line, such as
+  `/grill-to-waves`, `/orchestrate`, `/review-request` or `/ship-it-to`, in a new pane or an
+  existing one, or to run the launch lines a finished grill printed. A paired run's lead map
+  becomes its run. `/conduct` with no lead map starts and tracks commands and side tasks only.
+
+### Changed
+
+- **README:** a page of what each skill does, how to install and how to use them. The flags, where
+  each piece lands, linking a clone, MCP servers, status and tests, the Matt Pocock collection and
+  the Codex specifics move to `INSTALL.md`; cutting a release moves to `RELEASING.md`.
+
+### After updating
+
+Run the installer again so `review-request` is installed; restart the session.
+
 ## 2026-12-07 — checks before closes, a conductor that watches more and holds less
 
 From a retro over a week of paired runs: the owner corrected new code comments by hand at least

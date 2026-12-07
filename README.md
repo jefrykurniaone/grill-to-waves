@@ -9,7 +9,7 @@ repositories, a reviewer for pull and merge requests, and two reporting skills.
 | `/grill-to-waves` | Plans: grills the idea, writes one spec per shippable slice, tickets each spec, orders the tickets into waves by what they write, publishes an execution map, then stops. |
 | `/orchestrate` | Executes the map: dispatches ticket executors as subagents, verifies their work itself, merges each wave under one gate, and closes with one review request to the base branch. |
 | `/ship-it-to stg\|prd` | Promotes what landed: reads the repository's promotion contract and branch protections, gates a pivot, names whose commits travel, opens the request. |
-| `/conduct` | Drives one run across several repositories from a [herdr](https://herdr.dev) pane: starts `/orchestrate` in each repository in run order and relays every decision to you. |
+| `/conduct` | Drives one run across several repositories from a [herdr](https://herdr.dev) pane: starts `/orchestrate` in each repository in run order and relays every decision to you. Starts any other skill's command you ask for in a pane of its own. |
 | `/review-request` | Reviews someone else's pull or merge request, or answers the review on your own: checks every claim against the code, fixes what a reviewer rightly asks, and drafts each comment or reply for you to post. |
 | `/daily-recap` | Drafts the end-of-day Done / Next / Blocker recap from the day's commits and agent sessions. |
 | `/jira-comment` | Drafts the Jira comment for a ticket whose fix has moved: state, cause and fix, retest steps, what was verified. |
@@ -60,7 +60,9 @@ driven from one herdr pane opened in the folder that holds them:
 ```
 
 The conductor keeps its sessions in its own tab, a 2x2 grid with itself top-left, clears a session
-before each launch, and sends a session only launch lines and what you tell it to.
+before each launch, and sends a session only launch lines and what you tell it to. Ask it to run
+any skill's command in a new pane or an existing one, a grill, an orchestrator or a review, or the
+launch lines a finished grill printed; `/conduct` with no lead map does only that.
 
 Once the work has reached the base branch, and around it:
 

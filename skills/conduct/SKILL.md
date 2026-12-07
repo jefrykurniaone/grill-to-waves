@@ -1,6 +1,6 @@
 ---
 name: conduct
-description: Drive a paired run — one run slug across several repositories — from one herdr pane, starting /orchestrate in each repository's own pane in the lead map's run order and handing every decision back to you.
+description: Drive a paired run — one run slug across several repositories — from one herdr pane, starting /orchestrate in each repository's own pane in the lead map's run order, start any skill's command you ask for in a pane of its own, and hand every decision back to you.
 disable-model-invocation: true
 ---
 
@@ -13,10 +13,12 @@ herdr panes in the order the lead map's *Run order across repositories* gives. W
 launch what is ready, report, and stop; under `+ watch` you also sleep until a session settles and
 start what that releases. Each orchestrator owns its own run: dispatch, verification, merges, its map
 and its close. You own the schedule only: any other work the user asks for goes to a session of its
-own (*Side tasks*), so every repository edit and every executor stays a session's. Every decision
+own, a skill's command line as that command (*Commands*) and anything else through a brief
+(*Side tasks*), so every repository edit and every executor stays a session's. Every decision
 stays the user's: you **relay**, verbatim, and leave unanswered what you were not told to send.
 
 ```
+/conduct                             no run: start and track the commands and side tasks you ask for
 /conduct <lead map>                  launch what is ready now, report, and stop
 /conduct <lead map> + watch          every remaining launch: wake when a session settles, launch what that releases
 /conduct <lead map> + step <G>       the launches of one named step
@@ -35,7 +37,9 @@ peak is ten test and build runs at once. **The layout is one tab** of at most fo
 top-left, and up to three slots that fill a 2x2 grid around you (Stage 3, *The slots*).
 
 The lead map is a path, or a tracker reference prefixed by its repository's folder (`portal#12`):
-your working directory is no repository, so a bare `#12` resolves nowhere.
+your working directory is no repository, so a bare `#12` resolves nowhere. Without one there is no
+run: Stage 0 still holds, and Stages 1 to 5 wait until the user names a lead map or a grill you
+started publishes one (*Commands*).
 
 ## Stage 0 — Preconditions
 
@@ -352,7 +356,7 @@ it borrows are never both started from one pass.
 
 **There is one watcher.** A single background process covers every target you track: under
 `+ watch`, every session in flight or held and every session whose start waits on a dialog; at any
-time, every side task's session (*Side tasks*) and every review request or pipeline the user asks
+time, every side task's and command's session (*Side tasks*, *Commands*) and every review request or pipeline the user asks
 you to watch. Arm it once, after this turn's launches, by this skill's full path, in the background
 so its exit wakes you (on Claude Code, `run_in_background`), naming each target:
 
@@ -420,8 +424,8 @@ question or stop to relay, a launch newly held or parked, a dialog, a session go
 closed unmerged, a pipeline that did not succeed, a claim or lender newly holding a launch — and
 names each parked launch as *A parked launch* (Stage 2) says, and each repository occupied by a
 session outside the run order as *Occupied by a session outside the run order* (Stage 2) says.
-Without `+ watch`, a wake acts on its target alone and re-arms over the side tasks and forge targets
-left. Nothing left to watch means no watcher, and under `+ watch` Stage 5.
+Without `+ watch`, a wake acts on its target alone and re-arms over the side tasks, commands and forge
+targets left. Nothing left to watch means no watcher, and under `+ watch` Stage 5.
 
 **Reading a session**: `bash <this skill's directory>/scripts/read-session.sh <name>` (or
 `read-session.ps1 <name>`) prints its `status`, its `seq`, its `outcome` line or `none`,
@@ -430,7 +434,7 @@ verbatim, from the transcript herdr names; the screen follows where the session 
 or has no transcript. That one call is the read; `herdr agent read` is for a screen it leaves
 unclear.
 
-**Relay**: besides `/clear`, `/compact` and launch lines, the only input you give a session is what
+**Relay**: besides `/clear`, `/compact`, `/model`, `/effort` and launch lines, the only input you give a session is what
 the user tells you to send, verbatim. Before relaying a session's question or stop, read it again:
 one already `working`, or with `user-turn-after yes`, was answered in its pane, and nothing is
 relayed. Send text with `herdr agent prompt <name> '<text>'` and a dialog choice with `herdr agent
@@ -445,8 +449,8 @@ Approvals, answers and go-aheads you were not given wait for the user.
 Without `+ watch`, stop once this turn's launches are out. Under `+ watch`, stop when every launch
 has landed, or when nothing is in flight, held or ready — a run whose only open launches are
 parked, waiting on a lender or waiting on a repository occupied by a session outside the run
-order, among them. Either way the watcher keeps only the side tasks and forge targets past the
-stop: a session of the run that settles afterwards is picked up by the next `/conduct`.
+order, among them. Either way the watcher keeps only the side tasks, commands and forge targets
+past the stop: a session of the run that settles afterwards is picked up by the next `/conduct`.
 
 The report names each launch with its state, what every open launch waits on and on whom, each
 parked launch as *A parked launch* (Stage 2) says, each repository occupied by a session outside the
@@ -478,3 +482,39 @@ that session's, so your context keeps the schedule and survives a compact.
    the user closes its tab.
 
 Done when the brief names a session that holds its prompt and that the watcher covers.
+
+## Commands
+
+A request to run a skill's command line, such as `/grill-to-waves <idea>`, `/orchestrate map <map>`,
+`/review-request <request>` or `/ship-it-to stg`, or to run the launch lines a finished
+`/grill-to-waves` printed, is a **command**. Its prompt is the command line itself, sent verbatim and
+without a brief: the command is the whole instruction.
+
+1. **The repository**: the one the user names, or the one the command's map or request lives in.
+   With neither, ask.
+2. **The pane**: the one the user names (a slot, a repository's own pane, a side task's tab);
+   otherwise that repository's pane or slot; otherwise a new slot (Stage 3, *The slots*), replacing a
+   free one when all three exist; and with none free, a tab of its own labelled `side:<slug>`. Read
+   its session first (*Reading a session*): one in flight, held or blocked is not free, so say so and
+   ask where else. A free session gets `/clear` first (Stage 3, step 2) unless the user asked to keep
+   its conversation.
+3. **The session** starts as a launch's does (Stage 3, step 1). A model or effort the user names for
+   the command, in the request or in the workspace's instructions, goes into its agent arguments
+   (on Claude Code, `--model <model>` and `--effort <level>`). A session already running gets
+   `/model <model>` and `/effort <level>` as prompts instead, and its status line shows both before
+   the command goes.
+4. **The prompt**: `herdr agent prompt <name> '<command line>'`, as in Stage 3, step 3.
+5. **Tracking**: a grilling session (`/grill-to-waves`, `/grilling`) is the user's conversation in
+   its pane and joins no watcher; the user tells you when it is done. Every other command's session
+   joins the watcher as `<name>:<seq>`, and each settle is one line of your report, its outcome or its
+   question (*Relay*, Stage 4).
+
+**A finished grill's launch lines** are in its session's last message (*Reading a session*;
+`/grill-to-waves` Stage 6):
+- One repository: send the `/orchestrate` line the user names, in the grill's own pane after its
+  `/clear`, so the orchestrator starts on a fresh conversation. With none named, send the
+  wave-by-wave line, `/orchestrate map <map>`, and name the other two in your report.
+- A paired run: its lead map becomes your run, with the modifiers this `/conduct` was given. Go to
+  Stage 1; the grill's pane is now the lead repository's pane.
+
+Done when the command's session holds its prompt and, unless it is a grill, the watcher covers it.
