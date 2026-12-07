@@ -12,8 +12,9 @@ its own working copy, tracker, map and `/orchestrate` session
 herdr panes in the order the lead map's *Run order across repositories* gives. Without `+ watch` you
 launch what is ready, report, and stop; under `+ watch` you also sleep until a session settles and
 start what that releases. Each orchestrator owns its own run: dispatch, verification, merges, its map
-and its close. You own the schedule only. Every decision stays the user's: you **relay**, verbatim,
-and leave unanswered what you were not told to send.
+and its close. You own the schedule only: any other work the user asks for goes to a session of its
+own (*Side tasks*), so every repository edit and every executor stays a session's. Every decision
+stays the user's: you **relay**, verbatim, and leave unanswered what you were not told to send.
 
 ```
 /conduct <lead map>                  launch what is ready now, report, and stop
@@ -23,14 +24,15 @@ and leave unanswered what you were not told to send.
 /conduct <lead map> + sessions <n>   up to n sessions in flight instead of two
 /conduct <lead map> + tabs           one tab per repository instead of splitting your own tab
 /conduct <lead map> + bypass         the sessions you start skip permission prompts (Claude Code)
+/conduct <lead map> + effort <level> the sessions you start run at that effort (Claude Code)
 ```
 
-`+ watch`, `+ tabs`, `+ bypass`, `+ step` and `+ sessions` combine.
+`+ watch`, `+ tabs`, `+ bypass`, `+ effort`, `+ step` and `+ sessions` combine.
 
 **The numbers are sized for one laptop**: two sessions in flight, five executors in each, no
 background process unless you ask for one. Each executor runs the gate in its own worktree, so the
-peak is ten test and build runs at once. **The layout is one tab**: you on the left, the two
-sessions stacked on the right.
+peak is ten test and build runs at once. **The layout is one tab** of at most four panes: you
+top-left, and up to three slots that fill a 2x2 grid around you (Stage 3, *The slots*).
 
 The lead map is a path, or a tracker reference prefixed by its repository's folder (`portal#12`):
 your working directory is no repository, so a bare `#12` resolves nowhere.
@@ -40,11 +42,12 @@ your working directory is no repository, so a bare `#12` resolves nowhere.
 1. `HERDR_ENV` is `1`. Otherwise say that `/conduct` runs only inside herdr, and stop.
 2. Call the Skill tool for `herdr`: its CLI and safety rules govern every herdr command below. Where
    that skill is not installed, run `herdr --skill` and read its output instead.
-3. Your working directory is the folder that holds the run's repositories, outside every one of them
-   (`git rev-parse --show-toplevel` fails there). Inside one of them you would be a second agent
-   session in its working copy: say so and stop.
-4. Under `+ bypass`, you run on Claude Code. On any other host, say that `+ bypass` is Claude Code
-   only, and stop.
+3. Your working directory is the folder that holds the run's repositories, outside every one of them:
+   `git rev-parse --show-toplevel` names none of them (it fails there, or names a parent repository
+   that keeps them as untracked clones). Inside one of them you would be a second agent session in
+   its working copy: say so and stop.
+4. Under `+ bypass` or `+ effort`, you run on Claude Code. On any other host, say that they are
+   Claude Code only, and stop.
 
 Done when all of them hold.
 
@@ -141,8 +144,8 @@ every move-aside file judged as a claim with its fields, the pane each names wit
 the table's verdict with the pane read behind it — and any leftover beside the file for the owner
 to remove, each repository occupied by a session outside the run order as Stage 2 says, the
 repositories without a pane, and what is ready with the reply that launches it in this conversation
-(`watch` or `step <G>`, with the `+ tabs`, `+ bypass` or `+ sessions <n>` the check was given) —
-and stops. A reply naming an argument is that invocation, for the same lead map, from Stage 0,
+(`watch` or `step <G>`, with the `+ tabs`, `+ bypass`, `+ effort` or `+ sessions <n>` the check was
+given) — and stops. A reply naming an argument is that invocation, for the same lead map, from Stage 0,
 since a new `/conduct` loads this file into the same context again. It creates, starts and sends nothing,
 and takes, releases, renews, takes over and removes no claim.
 
@@ -193,8 +196,8 @@ its lenders are free; its own repository is kept so that the owner re-plans befo
 builds further, as a solo session stops at the end of a breach's wave (SESSIONS.md §5). A
 `borrowing` line its map still carries holds that lender all the same (*A borrow that outlived its
 session*, below). Its session is free: nothing is pending in it, so its slot may be reused (Stage 3)
-and it is not one of the sessions in flight. `+ check`, every wake's report (Stage 4) and the stop
-report (Stage 5) name each parked launch with its stop report where it ended on one, its
+and it is not one of the sessions in flight. `+ check`, every full wake report (Stage 4) and the
+stop report (Stage 5) name each parked launch with its stop report where it ended on one, its
 `ready-for-human` tickets, the branch each one's comment names as kept, every other open ticket
 with the blocker it waits on, and the three ways out, all the owner's:
 
@@ -241,10 +244,10 @@ the map's own repository is what clears the line, in its orchestrator's Stage 1,
 the usual rule with the borrow check's first condition waived on `<folder>`. A map whose read
 keeps failing holds every lender its repository's launches borrow as if it carried the line,
 waives nothing, and the report says the read failed, is retried at every recompute, and that the
-owner restores access to that tracker. `+ check` and every report name each line read, the lender it
-holds and the launch that clears it. Where the map reads and no launch of that repository is ready,
-in flight or held, they say the lender waits on the owner, who does that cleanup, or has a session
-of that repository do it, and sees the line removed.
+owner restores access to that tracker. `+ check` and every full report name each line read, the
+lender it holds and the launch that clears it. Where the map reads and no launch of that
+repository is ready, in flight or held, they say the lender waits on the owner, who does that
+cleanup, or has a session of that repository do it, and sees the line removed.
 
 **Occupied by a session outside the run order.** A repository is occupied by a session outside the
 run order while a claim read there (Stage 1) is one the table would stop or ask on, and is not the
@@ -265,7 +268,7 @@ already in flight, held or parked goes by its own state, and what keeps a second
 working copy is each launch's own guard, which runs whatever you decide (`/orchestrate` Stage 1,
 *The single-session guard*).
 
-`+ check`, every wake's report (Stage 4) and the stop report (Stage 5) name each such claim — its
+`+ check`, every full wake report (Stage 4) and the stop report (Stage 5) name each such claim — its
 time, host, and pane with its server, or that it names none or names a pane without a server,
 whether the claim file, the claim line or a move-aside file holds it, and the table's verdict with
 the pane read behind it — the launches it holds, and that the owner either ends that session or
@@ -287,44 +290,52 @@ both see that number.
 
 ## Stage 3 — Launch
 
-**The slots.** A repository without a pane runs in a slot: a pane split from your own tab and
-labelled `conduct:<folder>`. There are two, stacked to the right of you, and you create one only
-when a ready launch needs it:
+**The slots.** A repository without a pane runs in a slot: a pane of your own tab labelled
+`conduct:<folder>`, created only when a ready launch needs it. There are at most three, in one grid:
+the first beside you at half the width, the second under it so you keep the left column full
+height, and the third under you, making a 2x2 with you top-left. Open every slot with this skill's
+script, by its full path; it picks the split for that grid, labels the pane at once (the label is
+how you recognise your slots after a compact or a clear) and starts the session (step 1):
 
-- **No slot open**: `herdr pane split --current --direction right --ratio 0.4 --cwd <root> --no-focus`.
-  The ratio is the share the pane being split keeps, so you keep two fifths of the width.
-- **One slot open**: `herdr pane split <that slot> --direction down --ratio 0.5 --cwd <root> --no-focus`.
+```powershell
+powershell -NoProfile -File <this skill's directory>/scripts/open-slot.ps1 <folder> <root> [-Kind codex] [-Replace <pane>] [-AgentArgs '<args>']
+```
 
-Read the new pane's id from `.result.pane.pane_id`, then `herdr pane rename <pane> conduct:<folder>`.
-The label is how you recognise your slots after a context clear.
+```bash
+bash <this skill's directory>/scripts/open-slot.sh [--kind codex] [--replace <pane>] <folder> <root> [-- <args>]
+```
 
-**Two slots hold any number of repositories.** Every launch starts a fresh conversation (step 2),
-so a free session has nothing left to keep. When a ready launch has no slot and both exist, take a
-slot whose session is free: `herdr pane close <pane>` — it asks nothing and ends that session at
-once — then split again for the new repository. Close a pane only when it carries the `conduct:`
-label and its session is free, as a parked launch's is (Stage 2); a held or blocked session is
-waiting on the user. With both slots in
-flight or held, the launch waits.
+It prints `pane <id>`, `session <name>` and `seq <n>`. Exit 4 adds `not-ready`: the session waits on
+a startup dialog (step 1). Exit 3 is a refusal: the tab already holds four panes, or is under 120
+columns wide, where this run uses tabs and you say so.
 
-A repository that already has a pane keeps it and takes no slot. Sessions beyond the second, under
-`+ sessions <n>`, each get a tab as `+ tabs` gives every repository. Where your own pane is narrower
-than about 120 columns (`herdr pane layout --pane <your pane>`), a split leaves nothing readable:
-use tabs for this run and say so.
+**Three slots hold any number of repositories.** Every launch starts a fresh conversation (step 2),
+so a free session has nothing left to keep. When a ready launch has no slot and all three exist,
+replace a slot whose session is free with `--replace <that pane>`: the script closes it, which asks
+nothing and ends that session at once, and opens the new slot in the same place in the grid. A slot
+is free only when it carries the `conduct:` label and its session is free, as a parked launch's is
+(Stage 2); a held or blocked session is waiting on the user. With all three slots in flight or held,
+the launch waits.
+
+A repository that already has a pane keeps it and takes no slot. Under `+ sessions <n>` above three,
+the sessions beyond the three slots each get a tab as `+ tabs` gives every repository.
 
 For each ready launch, in step order, while fewer sessions are in flight than the limit, give its
 repository a pane and then:
 
 1. **The session.** Its name is the repository folder lower-cased, every character outside `a-z`,
    `0-9`, `_` and `-` replaced by `-`, prefixed `r-` when it does not start with a letter, cut to 32
-   characters, and suffixed `-2` on a clash. A repository without a session gets one:
-   `herdr agent start <name> --kind <host> --pane <pane>`, where `<host>` is the agent CLI you run on
-   (`claude`, or `codex`). Pass no agent arguments: the user's own settings choose the model and the
-   permissions. The one exception is `+ bypass`: append `-- --dangerously-skip-permissions`. Claude
-   Code enters that mode only at launch, so a session that was already running keeps its own: name
-   each such session in your first report. `agent_not_ready` is a dialog on that pane — folder
-   trust, a sign-in, bypass mode's first-use warning — and the user's to answer: name the pane and go
-   on with the other launches. Its launch line goes out once the dialog is answered and the launch
-   is still ready (Stage 4).
+   characters, and suffixed `-2` on a clash. A slot's session is the one `open-slot` started; in a
+   repository's own pane without one, start it: `herdr agent start <name> --kind <host> --pane
+   <pane>`, where `<host>` is the agent CLI you run on (`claude`, or `codex`). Pass no agent
+   arguments, so the user's own settings choose the model and the permissions, except two: under
+   `+ bypass`, `--dangerously-skip-permissions`, and under `+ effort <level>`, `--effort <level>`,
+   after `--` (`-AgentArgs` for `open-slot.ps1`). Claude Code takes both only at launch, so a
+   session that was already running keeps its own: name each such session in your first report.
+   `agent_not_ready`, or `open-slot`'s exit 4, is a dialog on that pane — folder trust, a sign-in,
+   bypass mode's first-use warning — and the user's to answer: name the pane and go on with the
+   other launches. Its launch line goes out once the dialog is answered and the launch is still
+   ready (Stage 4).
 2. **The clear.** One launch, one conversation: unless you started the session for this launch, send
    `herdr agent prompt <name> '/clear'` first, so no earlier wave's context rides into this one.
    Claude Code and Codex both start a fresh conversation in the same process: the session keeps its
@@ -332,52 +343,60 @@ repository a pane and then:
    launch is ready, so the session is free and nothing anyone still has to answer is lost. Go on
    once `herdr agent read <name> --source visible` shows the cleared screen.
 3. **The prompt**: `herdr agent prompt <name> '<launch line>'`, in single quotes so no shell expands
-   it, with any `'` inside escaped the way your shell does. Read the session's `state_change_seq`
-   with `herdr agent get <name>` before you send anything to it: that number is what a watcher
-   starts from.
+   it, with any `'` inside escaped the way your shell does. Read the session (*Reading a session*,
+   Stage 4) before you send anything to it: its `seq` is what a watcher starts from.
 
 A launch counts as in flight from the moment its launch line is sent, so recompute readiness
 (Stage 2) before the next launch of the same pass: a borrower and the next launch of the repository
 it borrows are never both started from one pass.
 
-**The watcher runs only under `+ watch`, and there is one.** A single background process covers
-every session in flight and every session whose start waits on a dialog. Arm it once, after this
-turn's launches, by this skill's full path, in the background so its exit wakes you (on Claude Code,
-`run_in_background`), naming each session with the `state_change_seq` you read for it:
+**There is one watcher.** A single background process covers every target you track: under
+`+ watch`, every session in flight or held and every session whose start waits on a dialog; at any
+time, every side task's session (*Side tasks*) and every review request or pipeline the user asks
+you to watch. Arm it once, after this turn's launches, by this skill's full path, in the background
+so its exit wakes you (on Claude Code, `run_in_background`), naming each target:
 
 ```powershell
-powershell -NoProfile -File <this skill's directory>/scripts/watch.ps1 -Sessions <name>:<seq>,<name>:<seq>
+powershell -NoProfile -File <this skill's directory>/scripts/watch.ps1 -Targets <target>,<target>
 ```
 
 ```bash
-bash <this skill's directory>/scripts/watch.sh <name>:<seq> <name>:<seq>
+bash <this skill's directory>/scripts/watch.sh <target> <target>
 ```
 
-It polls once a minute and exits when one of those sessions settles after its number — at once when
-one already has, so a settle between your read and the watcher is never lost. It prints
-`settled <name>` and that session's state. It waits through a pause by itself: a session whose last
-outcome line is `orchestrate: waiting on executors` has only handed its turn to its executors. After
-an hour with no settle it exits 3, and it exits 1 when a session is gone. A held or parked launch's
-session gets no watcher: it waits on the user, and it rejoins the schedule on the next wake or the
-next `/conduct`.
-A host without background commands runs the same check itself at a long interval.
+- `<name>:<seq>`, a session in flight or waiting on a dialog, from the `seq` you last read for it.
+  It waits through a pause by itself: a session whose last outcome line is `orchestrate: waiting on
+  executors` has only handed its turn to its executors.
+- `<name>:<seq>:held`, a held session: it settles on any change, which is the user answering or
+  resuming it in its pane.
+- `<folder>!<n>`, review request `<n>` of that repository, on the forge its `origin` names: it
+  settles merged, with `commit <sha>`, the commit it left on its target branch, or closed.
+- `<folder>@<sha>`, the pipeline of that full commit, where a merge's deploy jobs run: it settles
+  when the pipeline finishes, with `url <url>`.
+
+It polls once a minute and exits when one target settles — at once when one already has, so a
+settle between your read and the watcher is never lost — printing `settled <target> <state>`. After
+an hour with no settle it exits 3, and it exits 1 when a session is gone or a forge stays
+unreadable. A parked launch's session is free and gets no watcher. A host without background
+commands runs the same check itself at a long interval.
 
 Done when every ready launch is in flight or waits for a slot, and, under `+ watch`, one watcher
-covers them. Without `+ watch`, go to Stage 5.
+covers them and every held session. Without `+ watch`, go to Stage 5.
 
 ## Stage 4 — On every wake
 
-The watcher exited. `settled <name>` names the session to act on, by its state. On exit 3, the hour
+The watcher exited. `settled <target> <state>` names what to act on: a session by its state, read
+(*Reading a session*, below), a review request or a pipeline by its own bullet. On exit 3, the hour
 ran out: read every session in flight the same way, because a session whose turn ended without an
 outcome line can still show an old pause line.
 
+- **`working`**, a held target: the user answered or resumed it in its pane. It is in flight again.
 - **`blocked`**: a permission prompt or a question on that pane. Tell the user the repository, its
   pane or tab, and what the screen asks. It is still in flight.
 - **`idle` or `done`, not prompted yet**: the dialog that held its start is answered. Send its launch
   line now (Stage 3, step 3) only while the launch is still ready (Stage 2); otherwise it waits like
   any other launch and goes out on a later wake or `/conduct` once it is ready.
-- **`idle` or `done`**: read the session's last lines. Its **outcome line**, the last line of
-  `/orchestrate`'s turn, decides:
+- **`idle` or `done`**: its **outcome line**, the last line of `/orchestrate`'s turn, decides:
   - `orchestrate: waiting on executors`: paused while its executors run in the background. It is
     still in flight.
   - `orchestrate: done`: the launch lands when its tickets are closed. A ticket still open makes it
@@ -389,31 +408,45 @@ outcome line can still show an old pause line.
     interrupt or a context limit. Tell the user, with the screen's last lines. It is held.
 - **`unknown`**, or exit 1 (the session is gone): read the pane and tell the user. Send a launch line
   again only after the pane shows it never arrived.
+- **`<folder>!<n>` merged**: watch `<folder>@<commit>` in its place. Closed: tell the user.
+- **`<folder>@<sha>`**: `success` is a line of the report; any other state goes to the user with its
+  `url`.
 
 Then recompute every state (Stage 2), launch what is ready (Stage 3), and arm one new watcher over
-what is in flight, each session from the `state_change_seq` you last read for it. The wake's report
+what you track, each session from the `seq` you last read for it. A wake with nothing for the user
+to decide reports in one status line: what settled, and how many launches are in flight, held and
+parked. The full report comes when something changed since the last one that the user acts on — a
+question or stop to relay, a launch newly held or parked, a dialog, a session gone, a review request
+closed unmerged, a pipeline that did not succeed, a claim or lender newly holding a launch — and
 names each parked launch as *A parked launch* (Stage 2) says, and each repository occupied by a
 session outside the run order as *Occupied by a session outside the run order* (Stage 2) says.
-Nothing in flight means no watcher, and Stage 5.
+Without `+ watch`, a wake acts on its target alone and re-arms over the side tasks and forge targets
+left. Nothing left to watch means no watcher, and under `+ watch` Stage 5.
 
-**Reading a session**: `herdr agent read <name> --source recent-unwrapped --lines 80`. Where that
-comes back blank, read the last assistant message of the session's transcript, and only that
-message: herdr gives the transcript's id as `agent_session.value`, and Claude Code keeps it under
-`~/.claude/projects/`.
+**Reading a session**: `bash <this skill's directory>/scripts/read-session.sh <name>` (or
+`read-session.ps1 <name>`) prints its `status`, its `seq`, its `outcome` line or `none`,
+`user-turn-after` (`yes` when the user typed or answered after its last message) and that message
+verbatim, from the transcript herdr names; the screen follows where the session is blocked, unknown
+or has no transcript. That one call is the read; `herdr agent read` is for a screen it leaves
+unclear.
 
-**Relay**: besides `/clear` and launch lines, the only input you give a session is what the user
-tells you to send, verbatim. Send text with `herdr agent prompt <name> '<text>'` and a dialog choice with
-`herdr agent send-keys`, never with `--wait`: waiting is the watcher's work, and a second waiter is a
-second process.
+**Relay**: besides `/clear`, `/compact` and launch lines, the only input you give a session is what
+the user tells you to send, verbatim. Before relaying a session's question or stop, read it again:
+one already `working`, or with `user-turn-after yes`, was answered in its pane, and nothing is
+relayed. Send text with `herdr agent prompt <name> '<text>'` and a dialog choice with `herdr agent
+send-keys`, never with `--wait`: waiting is the watcher's work, and a second waiter is a second
+process. A new instruction from the user to an idle session that is neither its launch nor an
+answer to its question goes after `herdr agent prompt <name> '/compact' --wait`, the one `--wait`
+you use, since it returns when the compact ends; the instruction then stands on its own.
 Approvals, answers and go-aheads you were not given wait for the user.
 
 ## Stage 5 — Stop
 
 Without `+ watch`, stop once this turn's launches are out. Under `+ watch`, stop when every launch
-has landed, or when nothing is in flight and nothing is ready — a run whose only open launches are
-parked, held, waiting on a lender or waiting on a repository occupied by a session outside the run
-order, among them. Either way no watcher outlives the
-stop: a session that settles afterwards is picked up by the next `/conduct`.
+has landed, or when nothing is in flight, held or ready — a run whose only open launches are
+parked, waiting on a lender or waiting on a repository occupied by a session outside the run
+order, among them. Either way the watcher keeps only the side tasks and forge targets past the
+stop: a session of the run that settles afterwards is picked up by the next `/conduct`.
 
 The report names each launch with its state, what every open launch waits on and on whom, each
 parked launch as *A parked launch* (Stage 2) says, each repository occupied by a session outside the
@@ -425,3 +458,23 @@ to close each one whose repository has no launch left: an idle session still hol
 stay open at the stop, and closing them is the user's. A wave that is not in the run order, such as
 a follow-up added after planning, is named with its repository's own `/orchestrate` line for the user
 to launch. Each repository's closing chain and its promotion stay with its orchestrator and the user.
+
+## Side tasks
+
+A request from the user that belongs to no launch of the run — a promotion, a recording, a review,
+notes, a ticket, a tool to set up — is a **side task**, and a session of its own does it. You write
+its brief, start its session and track it; the work, every repository edit and every executor are
+that session's, so your context keeps the schedule and survives a compact.
+
+1. **The brief**: `conduct-side/<slug>.md` in your scratchpad (on a host without one, in the system
+   temp directory), holding the request verbatim, the folder it works in, and its session's name
+   and tab once it has them. It is the record a compact keeps: after one, read every brief there.
+2. **The session**, in a tab of its own: `herdr tab create --cwd <folder> --label side:<slug>
+   --no-focus`, then `herdr agent start side-<slug> --kind <host> --pane <its pane>`, with the agent
+   arguments this run's sessions get (Stage 3, step 1), then `herdr agent prompt side-<slug> 'Read
+   the brief at <its absolute path> in full and carry it out.'`.
+3. **Tracking**: it joins the watcher as `side-<slug>:<seq>`. Relay its questions as any session's
+   (*Relay*, Stage 4), and report each settle in one line, its outcome or its question. It ends when
+   the user closes its tab.
+
+Done when the brief names a session that holds its prompt and that the watcher covers.

@@ -8,8 +8,9 @@ disable-model-invocation: true
 
 One pipeline, seven stages (0 to 6), each gated by the one before it. Specs, tickets and the map
 live on the repo's issue tracker; planning commits nothing to the repository, and the run that
-delivers a spec writes its durable docs mirror. The product record (goals, constraints, success
-criteria) lives inside each spec — there is no separate PRD.
+delivers a spec writes its durable docs mirror wherever it has an integration branch (Stage 4).
+The product record (goals, constraints, success criteria) lives inside each spec — there is no
+separate PRD.
 
 **A run is executed in one of two shapes.** **Solo**, for work in one repository: one `/orchestrate`
 session, wave by wave, which owns every merge, so there is nothing to coordinate. **Paired**, for work
@@ -37,10 +38,10 @@ Commits and pull request bodies follow the repository's own convention.
    map's *How this is executed* (Stage 5); planning writes no file. Where the detected tracker is
    local, first make sure `.scratch/` is ignored, before anything is written there, as
    [SESSIONS.md](./SESSIONS.md) §4 *The run's own paths stay ignored* says. The run's orchestrator writes
-   `docs/agents/issue-tracker.md` from that record and commits it onto the integration branch with
-   the first merge batch's mirror commits (`/orchestrate`, *Merge the batch*), so the next run does
-   not re-detect it. Outside a run, `/setup-matt-pocock-skills` from the required Matt Pocock skills
-   writes that file.
+   `docs/agents/issue-tracker.md` from that record and commits it onto the integration branch, where
+   Stage 4 gives the repository one, with the first merge batch's mirror commits (`/orchestrate`,
+   *Merge the batch*), so the next run does not re-detect it. Outside a run,
+   `/setup-matt-pocock-skills` from the required Matt Pocock skills writes that file.
 
 Then make sure the repo carries the labels `meta:orchestration`, `ready-for-agent`,
 `ready-for-human`, `executor:fable`, `executor:opus`, `executor:sonnet`, `effort:medium`,
@@ -60,11 +61,17 @@ whenever vocabulary is in play; naming a skill in prose does not reliably load i
 says how on each host) rather than improvising a grill.
 Facts are yours to find: dispatch `scout-haiku-medium` (one known thing), `scout-sonnet-high` (a
 sweep), `scout-opus-medium` (one precise judgment over narrow evidence) or `scout-opus-high` (a broad
-or uncertain analysis) for anything the codebase can answer, and put only decisions to the user.
+or uncertain analysis) for anything the codebase or live state can answer, and put only decisions
+and findings to the user. A fact the brief or the user's opening states is a **claim**: a scout
+checks it against live state — the code, the deployed or stored state it describes, the reference
+material the repository points to — before the grill builds on it, and a claim the check
+contradicts goes to the user as a finding, with the evidence. A question that names a term, flag,
+file or record says where it lives (`path:line`, or the record), and who last changed it where the
+answer turns on that.
 
-Done when: no open question remains, every repository the work lands in is named, and the user has
-confirmed the consolidated understanding. A repository named here for the first time gets its
-Stage 0 now.
+Done when: no open question remains, every claim a decision rests on is checked, every repository
+the work lands in is named, and the user has confirmed the consolidated understanding. A
+repository named here for the first time gets its Stage 0 now.
 
 ## Stage 2 — Specs
 
@@ -117,11 +124,12 @@ The as-of line is the anchor of every "as of" claim in the body: `<base>` is the
 was read on and `<sha>` its commit then, so a reader of the mirror can check the claims although the
 mirror is written later.
 
-**The repository keeps a mirror of each spec** as `docs/spec-<spec-slug>-v<N>.md`, and planning
-writes none: the orchestrator of the run that delivers the spec adds it onto the integration branch
-in the batch where the spec's first ticket merges, and regenerates it at the close, so it travels in
-the run's one review request (`/orchestrate`, *Merge the batch* and *Closing upward*). There is no
-`docs/` branch and no docs pull request. Its header is the title line, links to the spec, the map
+**A repository with an integration branch (Stage 4) keeps a mirror of each spec** as
+`docs/spec-<spec-slug>-v<N>.md`, and planning writes none: the orchestrator of the run that
+delivers the spec adds it onto the integration branch in the batch where the spec's first ticket
+merges, and regenerates it at the close, so it travels in the run's one review request
+(`/orchestrate`, *Merge the batch* and *Closing upward*). There is no `docs/` branch and no docs pull
+request. Its header is the title line, links to the spec, the map
 and the tickets from its first write, the date it was copied and the integration branch it was
 copied onto; below the header, the item's body verbatim, the as-of line included. A mirror is a
 point-in-time copy that the spec's own run will falsify, so write its claims to survive delivery:
@@ -198,7 +206,7 @@ Label every ticket `ready-for-agent`, `run:<slug>`, its spec's `spec:<slug>`, it
 record every blocking edge, cross-spec and cross-repository edges included, per TRACKERS.md.
 
 Done when: every ticket is a child of its spec, carries executor, effort and run labels, declares a
-surface, and has its edges recorded.
+complete surface (SESSIONS.md §2), and has its edges recorded.
 
 ## Stage 4 — Waves
 
@@ -209,13 +217,18 @@ so. Nothing is committed and no tooling is added to the repo.
 
 ### Settle the base and where the run closes
 
-Every run delivers through one **integration branch**, cut from the run's **base branch**, merged
-into locally ticket by ticket, kept current with the base, pushed only at the close and taken to the
-base in one review request (`/orchestrate`, *The integration branch*). Read the base from the
-repository's own rules (`CLAUDE.md`, `AGENTS.md`, a conventions document), otherwise take the
-remote's default branch (`git ls-remote --symref origin HEAD`); with no remote, ask. Name the
-integration branch in the repository's branch-prefix vocabulary, `feat/<run-slug>` by default.
+Every run delivers its tracked changes through one **integration branch**, cut from the run's **base
+branch**, merged into locally ticket by ticket, kept current with the base, pushed only at the close
+and taken to the base in one review request (`/orchestrate`, *The integration branch*). Read the
+base from the repository's own rules (`CLAUDE.md`, `AGENTS.md`, a conventions document), otherwise
+take the remote's default branch (`git ls-remote --symref origin HEAD`); with no remote, ask. Name
+the integration branch in the repository's branch-prefix vocabulary, `feat/<run-slug>` by default.
 Planning cuts nothing: `/orchestrate` cuts it at the first wave.
+
+**A repository whose tickets write no tracked file** — every `writes:` entry a non-file resource
+such as `db:dev-data` (SESSIONS.md §2) — gets no integration branch and no mirror, so the run opens
+no docs-only review request there: its specs and records stay on the tracker, its run closes at
+*tickets closed*, and the question below confirms only the base and `Steps after close owned by:`.
 
 Then ask the user once, in one question, confirming the base with it: `Run closes at:` —
 *draft review request opened*, *review request opened*, *merged* or *deployed*; in a repository
@@ -227,10 +240,10 @@ as the map's header lines, and `/orchestrate` reports every step past that point
 that person, so a run that ends at an open review request says so from the start rather than closing
 "waiting on" a step that was never its own.
 
-Done when: every ticket appears in exactly one wave, and the base, the integration branch, the close
-point and its owner are recorded — in a paired run, for every repository, with the run order derived
-from the cross-repository edges and every launch carrying its `· borrows` suffix where a ticket of
-its wave has a `peer:` entry.
+Done when: every ticket appears in exactly one wave, and the base, the integration branch or its
+absence, the close point and its owner are recorded — in a paired run, for every repository, with
+the run order derived from the cross-repository edges and every launch carrying its `· borrows`
+suffix where a ticket of its wave has a `peer:` entry.
 
 ## Stage 5 — Map
 
@@ -239,7 +252,8 @@ Author one execution map for the run as its own item, titled
 repo's most recent map (search `map in:title`) for shape, keeping only the sections listed below:
 an older map can carry a Sessions section and push-per-wave text. Under the title, the header lines
 from Stage 4: `Run closes at:`, `Steps after close owned by:`, and beside them
-`Integration branch: <name>, cut from <base>`. Then, in order:
+`Integration branch: <name>, cut from <base>`, or `Integration branch: none, base <base> — its
+tickets write no tracked file`, in a map that then lists no mirror path. Then, in order:
 
 1. **Execution progress** — first, above everything else, because it is the first thing a resuming
    session reads. At publication it is one line: the run has not started, wave 1 is next, and this

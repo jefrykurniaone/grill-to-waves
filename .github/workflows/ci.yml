@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: shellcheck
-        run: shellcheck install.sh tests/test-install.sh tests/lib/guarded-install.sh tests/test-release.sh .github/scripts/prepare-release.sh
+        run: shellcheck install.sh tests/test-install.sh tests/lib/guarded-install.sh tests/test-release.sh .github/scripts/prepare-release.sh skills/*/scripts/*.sh
 
       - name: Tests under bash
         run: bash tests/test-install.sh

@@ -43,9 +43,12 @@ than once per run, and its failure mode is a production deploy rather than a han
 | `skills/grill-to-waves/TRACKERS.md` | The five tracker operations for GitHub (`gh`), GitLab (`glab`) and local markdown, and the blocking edges between repositories. |
 | `skills/grill-to-waves/DEFAULTS.md` | The session's model floor, the effort ladder, high-consequence tickets and the Fable tier, scouts and the clerk, and the junction-safe worktree teardown. |
 | `skills/orchestrate/SKILL.md` | The integration branch, wave dispatch, verification, merge gate, the close and closing upward. |
+| `skills/orchestrate/scripts/diff-guard.*` | Diff-scoped check, PowerShell and bash: new comments in code and code files grown past a line cap, from a base to the working tree. The ticket gate, verification and the close run it when the standards in force ban either. |
 | `skills/orchestrate/{CLAIMS,BORROWING,HOSTS,LANDED}.md` | Read only on their branch: judging a working-copy claim the guard finds, borrowing another repository's working copy for a walk, hosts without subagent dispatch, and `+ landed` — checking the merge, its pipeline and its quality analysis, and walking the deployed app once the run's review request has merged. |
-| `skills/conduct/SKILL.md` | The conductor of a paired run, inside herdr: reading the run order, the states of each launch, launching each repository's session, relaying decisions, and where it stops. Sized for one laptop: one tab split three ways, two sessions in flight, five executors in each, and a watcher only under `+ watch`. |
-| `skills/conduct/scripts/watch.*` | Read-only watcher, PowerShell and bash, started only under `+ watch`: one process waits until one of the run's herdr agents settles after a known state change, and waits through an orchestrator's pause by itself. |
+| `skills/conduct/SKILL.md` | The conductor of a paired run, inside herdr: reading the run order, the states of each launch, launching each repository's session, relaying decisions, and where it stops. Sized for one laptop: one tab of up to four panes in a 2x2 grid, two sessions in flight, five executors in each. Work outside the run goes to a side session of its own. |
+| `skills/conduct/scripts/watch.*` | Read-only watcher, PowerShell and bash: one process waits until one target settles: a herdr session in flight or held, a review request merged or closed, or a commit's pipeline finished. It waits through an orchestrator's pause by itself. Forge targets need `jq` and `glab` or `gh`. |
+| `skills/conduct/scripts/read-session.*` | One read of a session: its status, `seq`, outcome line, whether the user answered after its last message, and that message, from the transcript herdr names. |
+| `skills/conduct/scripts/open-slot.*` | Opens a slot in the conductor's 2x2 grid: picks the split, labels the pane `conduct:<folder>`, starts the session, and refuses a fifth pane. |
 | `skills/ship-it-to/SKILL.md` | Promotion to staging or production: contract resolution, branch protections, the pivot, the gate on the pivot, authorship of what travels, the request body, and where the run stops. |
 | `skills/daily-recap/SKILL.md` | The end-of-day recap: evidence collection, what never goes into a team message, the Done / Next / Blocker template. |
 | `skills/daily-recap/scripts/collect-evidence.*` | Read-only collector, PowerShell and bash: the day's commits per repository, and each Claude Code or Codex session's prompts and closing report. |
@@ -364,8 +367,8 @@ pane opened in the folder that holds the repositories:
 
 It starts or reuses one session per repository and clears its conversation before each launch, so
 every wave starts on a fresh context. The sessions it starts live in its own tab, split: the
-conductor on the left and two orchestrators stacked on the right, each pane reused for the next
-repository once its session is free. `+ tabs` gives every repository a tab instead. At most two
+conductor top-left and up to three orchestrators filling a 2x2 grid around it, each pane reused
+for the next repository once its session is free. `+ tabs` gives every repository a tab instead. At most two
 repositories run at once with five executors in each, and no background process is left running
 unless you pass `+ watch`, which starts one watcher for the whole run. It leaves every permission
 prompt and question to you: besides `/clear` and the launch line, it sends a session only what you
@@ -452,7 +455,8 @@ with the first merge batch's spec mirrors.
   `high`, so the pipeline runs on an account without Fable, and an account with it pays for Fable
   where a wrong decision cannot be caught afterwards.
 - **One integration branch per run, pushed once.** Tickets merge into it locally, it is kept current
-  with the base branch, and the close pushes it and opens one review request to the base. Executors
+  with the base branch, and the close pushes it and opens one review request to the base. A
+repository whose tickets write no tracked file gets no integration branch and no review request. Executors
   push nothing and open no review request; until the close, the run's code exists only in the
   working copy.
 - **Two agent sessions never share one working copy.** They contend on the tree, the dev server and

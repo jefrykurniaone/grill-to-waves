@@ -7,8 +7,9 @@ ticket whose `runtime:` borrows another repository's app, reaches it. Its §1–
 Work that lands in several repositories is a **paired run**: the same run slug in every repository,
 and in each its own tracker, map, `/orchestrate` session, integration branch and review request to
 its own base branch — one session per working copy, as everywhere. Each integration branch is named
-in its own repository's prefix vocabulary, as Stage 4 settles it per repository. One
-of the maps, the **lead map**, also carries what crosses them:
+in its own repository's prefix vocabulary, as Stage 4 settles it per repository, and a repository
+whose tickets write no tracked file gets none, nor a review request. One of the maps, the **lead
+map**, also carries what crosses them:
 
 - **A `Paired runs` line** under its header lines: `Paired runs (same run slug, each its own
   tracker, map, integration branch and review request):`, then every other repository's
@@ -29,7 +30,8 @@ of the maps, the **lead map**, also carries what crosses them:
   wave number. *Released by* names what must be closed first: tickets as `<repository> <ticket>`, a
   whole wave as `<repository> wave <k>`, or the owner's go-ahead — a decision. `—` is released from
   the start. A blocker is released once it is merged onto its own repository's integration branch,
-  locally, and closed — long before that repository's close. Repositories are named by their folder names, the lead's included; *this repository* in the table
+  locally, where that repository has one, and closed — long before that repository's close.
+  Repositories are named by their folder names, the lead's included; *this repository* in the table
   means the lead map's. A row may name part of a wave: its launch still runs the whole wave, whose
   orchestrator dispatches only the tickets with no open blocker, and a later row takes the rest.
 
@@ -86,8 +88,9 @@ of the maps, the **lead map**, also carries what crosses them:
      - once its map is closed, `HEAD` holds its last recorded commit, an ancestor of `HEAD` or
        equal to it (`git -C ../<folder> merge-base --is-ancestor <that commit> HEAD`), which also
        covers a no-forge *merged* close whose `HEAD` is on the base;
-     - while its map records no cut, `HEAD` equals that clone's `origin/<base>` as last fetched,
-       the base its map names, or the local base where there is no remote.
+     - while its map records no cut, as one with `Integration branch: none` never does, `HEAD`
+       equals that clone's `origin/<base>` as last fetched, the base its map names, or the local
+       base where there is no remote.
 
   The check only reads: neither the borrower nor the conductor fetches anything in the lender, and
   a read that keeps failing fails its condition, never passes it. A live `/orchestrate` session

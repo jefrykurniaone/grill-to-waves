@@ -11,7 +11,8 @@ Each tracker's **Deliver** line covers only the run's close. Up to then delivery
 tracker: the orchestrator merges each ticket's branch into the run's integration branch locally, with
 a merge commit whose subject starts `Merge #<n> ` (`#NN` on a local tracker) — the reconcile
 evidence `/orchestrate`'s Stage 1 grep matches, anchored to that form and read only among the run's
-own merges — and pushes nothing before the close.
+own merges — and pushes nothing before the close. A repository whose run has no integration branch
+(`/grill-to-waves` Stage 4) delivers nothing to the forge: its run closes on the tracker.
 
 ## GitHub (`gh`)
 
