@@ -82,12 +82,15 @@ deps: shared
 - Non-file resources compare like paths, with a scheme prefix: `db:schema`, `db:dev-data`,
   `tracker:#231`, `label:<name>`, `env:vercel`.
 
-**Surfaces are guesses**, derived from prose before code is read, so they are the weakest link in
-the wave order — which is why a breach is a stop, never a widening. **A path that does not yet exist
-is declared exactly**, never as a directory glob, and each new test file is listed by name: a
-directory glob collides with every other ticket touching that directory. Every ticket carries the
-block: a ticket without one cannot be placed in a wave, so planning publishes none, and a ticket
-added after planning gets its block before it joins a wave.
+**Surfaces are guesses**, derived from prose, so they are the weakest link in the wave order — which
+is why a breach is a stop, never a widening, and why a surface is searched before it is published.
+**A surface is complete** when, for each symbol, term, route, key and record the ticket changes,
+`git grep -l` over code, docs and API specs returns only paths that are in `writes:` or that the
+ticket names as left alone, with why; an acceptance criterion that greps is scoped to the paths in
+`writes:`. **A path that does not yet exist is declared exactly**, never as a directory glob, and
+each new test file is listed by name: a directory glob collides with every other ticket touching
+that directory. Every ticket carries the block: a ticket without one cannot be placed in a wave, so
+planning publishes none, and a ticket added after planning gets its block before it joins a wave.
 
 ## 3. Collision — which tickets may be in flight together
 
