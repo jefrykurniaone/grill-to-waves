@@ -67,7 +67,8 @@ before the close, so the remote carries none of it.
 
 1. **The map** — wave order, the contention table, the completion gate, where the run closes and
    who owns the steps after it (`Run closes at:`, `Steps after close owned by:`), the integration
-   branch and its base (`Integration branch: <name>, cut from <base>`), what is out of scope, and any
+   branch and its base (`Integration branch: <name>, cut from <base>`, or `none, base <base>` —
+   *The integration branch*), what is out of scope, and any
    orchestrator-only checks pinned to a wave. Binding. A map with no `Integration branch:` line was
    planned under the old model, which merged into the base branch and pushed every wave: stop, name
    the missing line, and propose it — `Integration branch: <the branch prefix its tickets use>/<run
@@ -99,9 +100,11 @@ never "no open tickets", never "the base is unchanged". Retry it, and a read tha
 wait with its reason stated, never a pass.
 
 **Trust the local integration branch only when it contains the recorded commit**
-(`git merge-base --is-ancestor <sha> <integration branch>`). A missing branch, or one without that
-commit, is a stop with a report, never a rebuild: until the close the run's merged work exists only
-in this working copy. Where the map records no cut yet, the branch is absent, or has no commits of
+(`git merge-base --is-ancestor <sha> <integration branch>`); a map reading `Integration branch:
+none` has no branch to trust and no merge to reconcile, and resumes from the tracker. A missing
+branch, or one without that commit, is a stop with a report, never a rebuild: until the close the
+run's merged work exists only in this working copy. Where the map records no cut yet, the branch is
+absent, or has no commits of
 its own and is an ancestor of `origin/<base>` (`git merge-base --is-ancestor <integration branch>
 origin/<base>`), not only equal to it, so a session that died between the cut and recording it is
 not stopped by a base that moved since; anything else is a stop. Commits past the recorded one were
@@ -448,10 +451,23 @@ high-consequence ticket with the executor and the second verification it will ge
 
 ## The integration branch — one per run, local until the close
 
-Every run delivers through one **integration branch**, named on the map's header line
-`Integration branch: <name>, cut from <base>`. It is cut from the run's **base branch**, every ticket
-merges into it, it is kept current with the base, and the close takes it to the base in one review
-request.
+Every run delivers its tracked changes through one **integration branch**, named on the map's header
+line `Integration branch: <name>, cut from <base>`. It is cut from the run's **base branch**, every
+ticket merges into it, it is kept current with the base, and the close takes it to the base in one
+review request.
+
+**`Integration branch: none, base <base>`** marks a run whose tickets write no tracked file, every
+`writes:` entry a non-file resource such as `db:dev-data`. It has no cut, no merge, no mirror, no
+tracker-record commit, no push and no review request, and its close point is *tickets closed*.
+Wherever this file names the integration branch or the recorded commit, read the base branch at
+`origin/<base>` as last fetched, with nothing to sync it into; a diff that touches a
+tracked file is a `writes:` breach (*Verify*). In place of a ticket's merge, you apply its change to
+the dev database as the ticket and the repository's runbook say, since the dev database is yours
+(*Dispatch the whole wave at once*); the batch's gate and walk then run as *Merge the batch* says.
+A ticket dropped after its change reached the dev database takes the `dev database:` line (*The
+dev database after a dropped irreversible ticket*), and its re-run is the batch's remaining
+changes, with no reset. The green point is `<base> @ <sha>`, the base commit the batch ran on,
+which Stage 1 reads as history and never resets to.
 
 - **The cut.** At the first wave's preflight, when the branch does not exist locally, cut it from the
   base as just fetched: `git switch --no-track -c <integration branch> origin/<base>` (git's
@@ -546,7 +562,7 @@ Then, in one pass:
 1. **Worktrees** at `.claude/worktrees/<run-slug>/<ticket>`, one branch per ticket in the repo's
    prefix vocabulary, never nested under the integration branch's name, off the recorded commit —
    the last green point, or the cut where none is recorded yet. Never off `origin/<base>` or the
-   base branch,
+   base branch but in a run with `Integration branch: none`,
    and never off a sync merge the preflight just made, which no gate has run on yet. `deps: shared` →
    copy
    the local environment file and link the dependency tree (a junction on Windows, a symlink
@@ -554,8 +570,10 @@ Then, in one pass:
    orchestrator included**, because the generator empties the shared copy for every tree at once.
    `deps: own` → copy the whole dependency tree, install and generate inside the copy only.
 2. **Briefs** — the ticket body verbatim; the repo's hard rules (seams, gate, i18n, security,
-   accessibility); the gate commands; the delivery contract (Conventional Commits in the repo's style,
-   on the ticket branch in its worktree; never push, never open a review request, never merge, never
+   accessibility); the gate commands, with *The diff guard* (*Verify*) among them wherever it
+   applies, its failure the executor's to fix before it reports done; the delivery contract
+   (Conventional Commits in the repo's style, on the ticket branch in its worktree; never push,
+   never open a review request, never merge, never
    touch the integration branch or the base branch — a conflict hand-back's rebase of its own ticket
    branch (*Record, close, tear down*) breaches none of this, since the ticket branch is local and
    never pushed, and the protocol's "never a rebase" governs the integration branch, which the rebase
@@ -586,6 +604,14 @@ An executor's account of its own work is a claim, not evidence. Before a branch 
   recorded green —
   [../grill-to-waves/DEFAULTS.md](../grill-to-waves/DEFAULTS.md) *Verifying a high-consequence ticket*.
 - **The runtime is walked after the merge, by a sub-agent you judge** — *The runtime walk*, below.
+- **The diff guard** runs in the ticket's worktree wherever the standards in force — the
+  repository's written rules, or the user's standards file the review carries — ban new comments
+  or cap a file's length: `bash <this skill's directory>/scripts/diff-guard.sh <integration
+  branch> [--no-comments] [--max-lines <n>]` (`diff-guard.ps1 <integration branch> [-NoComments]
+  [-MaxLines <n>]` on PowerShell hosts), each flag where its rule is written. It reads the diff from
+  the merge-base to the working tree. A failing line is a hand-back, never a judgement call; a
+  `touched-comment` line is an existing comment beside a changed line, yours to judge against a
+  rule that deletes a comment on touched code.
 
 ## Merge the batch — one gate, and nothing pushed before the close
 
@@ -611,8 +637,9 @@ failures verbatim; attributing a break and judging the tree stay here:
    (*Record, close, tear down*). A conflict reaches this step at all because worktrees branch from
    the recorded commit, never from the sync merge the dispatch preflight made, so a base change in a
    ticket's file meets that ticket only here.
-3. After the last merge, the **spec mirrors** and the **tracker record**, then the **whole** gate
-   once. Planning wrote no mirror, so every spec whose first ticket merges in this batch and whose mirror
+3. After the last merge, the **spec mirrors** and the **tracker record**, which a run with
+   `Integration branch: none` never writes, then the **whole** gate once. Planning wrote no
+   mirror, so every spec whose first ticket merges in this batch and whose mirror
    (`docs/spec-<spec-slug>-v<N>.md`) is absent from the integration branch gets it now, one commit
    per spec, after the batch's last merge and before the gate: the title line, links to the spec, the
    map and the tickets, the date copied and the integration branch, `---`, then the item's body
@@ -671,7 +698,10 @@ test'`, `'[j]est --shard|[n]ext build'`): the pattern still matches the real pro
 the text written in the loop. Keep the plain words out of the rest of the loop too: `echo "no jest
 or next build"` in its message is matched by `[n]ext build` all the same. Run the check once in the
 foreground and print what it matched before the loop's first sleep, so a self-match shows at once
-rather than as a wait that never ends.
+rather than as a wait that never ends. `pkill -f` matches its own shell the same way and kills it,
+and with it any cleanup chained on the same line: stop a process by the PID recorded when it
+started, or by the host's own task stop, bracket any `pkill -f` pattern as above, and run a cleanup
+as a command of its own.
 
 **A red gate** — a red fast gate at step 2, a red whole gate after the last merge, which points at
 that merge first, or a failed walk row at step 4 — is attributed by reading its failures against
@@ -861,16 +891,23 @@ to its owner, never as waited on; zero open non-ticket items under it other than
 map (a mislabelled item is resolved or re-labelled first); every spec closed with its record; every
 orchestrator-only item pinned to the close done, runtime verification and the code review included,
 or waived by the owner (step 4); the completion gate green on `HEAD` — a recorded gate run stands
-when `HEAD` is the commit it ran on and `git status --porcelain` is empty, and is run again only otherwise; the mirror
+when `git status --porcelain` is empty and `HEAD` is the commit it ran on, or every path
+`git diff --name-only <that commit>..HEAD` prints is a spec mirror (`docs/spec-*-v*.md`), and is
+run again only otherwise; the mirror
 pass from `/grill-to-waves` Stage 2 run over every spec this run produced, on the integration branch
 and before the final sync and the gate — the delivery notes written on the spec item, each mirror
 regenerated from it (the copy is a clerk chore; the delivery notes are yours); the walk's
 screenshots posted on the run's review request as one captioned note (without a forge, with the
 execution record in the map's last log entry); and the integration branch synced with the base and
 pushed — both judged as of the moment its review request opened, or, without a forge, as of step 5,
-since the base moves on once it merges — and its review request at the close point.
+since the base moves on once it merges — and its review request at the close point. A map reading
+`Integration branch: none` closes on the conditions before the completion gate, the code review
+not among them, since no tracked file changed: its delivery notes go on each spec item with no
+mirror, and the walk's screenshots with the execution record in the map's last log entry.
 
-**The close runs in this order**, once every ticket on this side of the close point is closed.
+**The close runs in this order**, once every ticket on this side of the close point is closed. A
+map reading `Integration branch: none` runs step 1, step 4's walk and its findings outside the
+run's scope, and step 8: *tickets closed* is reached when the last ticket closes.
 Steps 1 to 6 are not repeated once a review request from the integration branch exists: a resumed
 close that finds one, open or merged, goes straight to step 7. A no-forge *merged* close that finds
 `origin/<base>` already holding the integration branch's tip (the local base where there is no
@@ -894,13 +931,19 @@ anything.
    wave, or waives the check for this run. A waiver is recorded on the map's execution progress,
    `waived: <check> — <the owner's reason>`, and in the review request's body (step 6), and the
    close goes on at step 5.
-   Then **the review**: the `code-review` skill on `HEAD` against `origin/<base>`, with this run's
-   specs as its spec source, once the walk is done. A hard violation of a documented standard, or a
-   spec requirement missing or wrong, takes the same road as a failed check: filed as its own item,
+   Then **the review**: *The diff guard* (*Verify*) on `HEAD` against `origin/<base>`, then the
+   `code-review` skill on `HEAD` against `origin/<base>`, with this run's specs as its spec source,
+   once the walk is done. A finding that breaks a written rule — the repository's standards, the
+   user's standards file the review carries, a row of a repository's table of patterns a review
+   rejects — is a hard violation, and so is a failing diff-guard line. A hard violation, or a spec
+   requirement missing or wrong, takes the same road as a failed check: filed as its own item,
    a stop before the push, then a ticket added as a wave or the owner's waiver, recorded the same
    way. Judgement calls (the smell baseline, scope notes) stop nothing; they go in the map's last
-   log entry and the review request's body. The review's per-axis totals are recorded on the map's
-   execution progress beside the gate.
+   log entry and the review request's body. Function length and nesting are graded by the
+   repository's linter and what the review reports. The review's per-axis totals are recorded on
+   the map's execution progress beside the gate, with the sha it reviewed. A repeated close reviews
+   only the diff from that sha to `HEAD`, confirms each earlier hard finding fixed, and keeps every
+   earlier finding's grade.
    Then **the findings outside the run's scope** that no rule above has already filed or stopped
    on: a security advisory a build, an install or an audit printed, a warning the gate prints and
    passes, a defect the walk met on a surface no ticket owns. Each is filed as its own item, without
