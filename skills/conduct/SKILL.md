@@ -336,8 +336,12 @@ repository a pane and then:
    `+ bypass`, `--dangerously-skip-permissions`, and under `+ effort <level>`, `--effort <level>`,
    after `--` (`-AgentArgs` for `open-slot.ps1`). Claude Code takes both only at launch, so a
    session that was already running keeps its own: name each such session in your first report.
-   `agent_not_ready`, or `open-slot`'s exit 4, is a dialog on that pane — folder trust, a sign-in,
-   bypass mode's first-use warning — and the user's to answer: name the pane and go on with the
+   `agent_not_ready`, or `open-slot`'s exit 4, is a dialog on that pane. **Folder trust** you answer
+   yourself, since the user asked for a session in that repository: read the screen
+   (`herdr agent read <name> --source visible`), and when it asks whether to trust exactly the root
+   you started the session in, choose its yes option with `herdr agent send-keys`, then read again
+   until the session is idle. Any other dialog, such as a sign-in or bypass mode's first-use
+   warning, or a trust question for another folder, is the user's: name the pane and go on with the
    other launches. Its launch line goes out once the dialog is answered and the launch is still
    ready (Stage 4).
 2. **The clear.** One launch, one conversation: unless you started the session for this launch, send
@@ -475,8 +479,9 @@ that session's, so your context keeps the schedule and survives a compact.
    and tab once it has them. It is the record a compact keeps: after one, read every brief there.
 2. **The session**, in a tab of its own: `herdr tab create --cwd <folder> --label side:<slug>
    --no-focus`, then `herdr agent start side-<slug> --kind <host> --pane <its pane>`, with the agent
-   arguments this run's sessions get (Stage 3, step 1), then `herdr agent prompt side-<slug> 'Read
-   the brief at <its absolute path> in full and carry it out.'`.
+   arguments and the dialog handling this run's sessions get (Stage 3, step 1), then
+   `herdr agent prompt side-<slug> 'Read the brief at <its absolute path> in full and carry it
+   out.'`.
 3. **Tracking**: it joins the watcher as `side-<slug>:<seq>`. Relay its questions as any session's
    (*Relay*, Stage 4), and report each settle in one line, its outcome or its question. It ends when
    the user closes its tab.

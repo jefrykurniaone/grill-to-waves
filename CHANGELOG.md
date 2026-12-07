@@ -5,6 +5,34 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.2.1 — 2026-12-07
+
+A patch release.
+
+### After updating
+
+Nothing to do.
+
+### Changed
+
+- **`conduct`:** when a session it starts in a repository you asked for stops on the folder-trust
+  question for exactly that repository's root, the conductor answers it itself. A sign-in, bypass
+  mode's first-use warning, and a trust question for any other folder stay yours.
+
+## 2026-12-07 — the conductor trusts the folders it starts sessions in
+
+### Changed
+
+- **`conduct`:** a session it starts in a repository you asked for, whether a launch, a command or a
+  side task, can stop on Claude Code's folder-trust question the first time that folder is opened
+  on a machine. The conductor now answers it itself when the question names exactly that
+  repository's root, then reads the session until it is idle. A sign-in, bypass mode's first-use
+  warning, or a trust question for any other folder stays yours.
+
+### After updating
+
+Nothing to do.
+
 ## v0.2.0 — 2026-12-07
 
 A minor release: a new skill, and rules that changed in `orchestrate`, `grill-to-waves` and
