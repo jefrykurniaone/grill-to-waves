@@ -5,6 +5,54 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## 2026-12-07 — checks before closes, a conductor that watches more and holds less
+
+From a retro over a week of paired runs: the owner corrected new code comments by hand at least
+four times, one close took four rounds and about twelve hours over findings a script could have
+caught, a brief's unchecked fact cost a whole follow-up run, and the conductor's user typed
+"sudah saya jawab" or "tolong pantau" about thirty times.
+
+### Added
+
+- **`orchestrate/scripts/diff-guard.*`:** a diff-scoped check that fails new comments in code and
+  code files grown past a line cap, tool directives and generated files excepted.
+- **`conduct/scripts/read-session.*`:** one read of a session — status, `seq`, outcome line, whether
+  the user answered after its last message, and that message.
+- **`conduct/scripts/open-slot.*`:** opens a slot of the conductor's grid, labels it and starts its
+  session; it refuses a fifth pane and refills a replaced slot in place.
+- **`conduct`, `+ effort <level>`:** the sessions it starts run at that effort (Claude Code).
+
+### Changed
+
+- **`orchestrate`:** when the standards in force ban new comments or cap file length, the ticket
+  gate, the orchestrator's verification and the close run `diff-guard`. The close review grades a
+  finding that breaks a written rule — the repository's, the user's standards file, a row of a
+  table of patterns a review rejects — as hard; a repeated close reviews only the diff since the
+  last reviewed commit and keeps every earlier grade.
+- **`orchestrate`:** a recorded gate run stands across commits that only regenerate spec mirrors. A
+  process is stopped by its recorded PID, a `pkill -f` pattern gets the same bracket as `pgrep`, and
+  a cleanup runs as its own command.
+- **`grill-to-waves`, Stage 1:** a fact in the brief that a decision rests on is a claim, checked by
+  a scout against live state; a question names where its term, flag, file or record lives.
+- **`grill-to-waves`, `SESSIONS.md`:** a surface is complete when `git grep -l` for everything the
+  ticket changes hits only `writes:` paths or paths the ticket names as left alone.
+- **`grill-to-waves` and `orchestrate`:** a repository whose tickets write no tracked file gets
+  `Integration branch: none, base <base>` and closes at *tickets closed*: no mirror, no push and no
+  docs-only review request.
+- **`conduct`:** the layout is a 2x2 grid with the conductor top-left and three slots, each half the
+  width. The watcher also covers held sessions, review requests (`<folder>!<n>`) and pipelines
+  (`<folder>@<sha>`), and prints `settled <target> <state>`; `watch.ps1` takes `-Targets` and still
+  accepts `-Sessions`. Under `+ watch` the run stops only when nothing is in flight, held or ready.
+- **`conduct`:** a wake with nothing to decide reports in one line; a question already answered in
+  its pane is not relayed; a new instruction to an idle session follows a `/compact`; work outside
+  the run goes to a side session with a brief file, tracked like a launch. Stage 0 accepts a parent
+  repository that keeps the run's repositories as untracked clones.
+
+### After updating
+
+Nothing to do. `/conduct` lines with `+ watch` keep working; forge targets need `jq`, and `glab` or
+`gh`.
+
 ## v0.1.1 — 2026-12-05
 
 A patch release.
