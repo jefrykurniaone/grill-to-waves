@@ -100,7 +100,7 @@ A repository's own `CLAUDE.md` or `AGENTS.md` (its gate, its seams, its hard rul
 |---|---|
 | `skills/grill-to-waves/` | The seven-stage planning pipeline. `SESSIONS.md`: write surfaces, the collision rule, worktrees. `PAIRED.md`: runs across repositories. `TRACKERS.md`: GitHub, GitLab and local markdown. `DEFAULTS.md`: the model floor, the effort ladder, the Fable tier. |
 | `skills/orchestrate/` | Dispatch, verification, the merge gate and the close. `CLAIMS.md`, `BORROWING.md`, `HOSTS.md` and `LANDED.md` are read only on their branch. `scripts/diff-guard.*` flags new comments and files grown past a line cap. |
-| `skills/conduct/` | The conductor. `scripts/watch.*` waits for a session, review request or pipeline to settle, `read-session.*` reads a session in one call, `open-slot.*` opens a slot in the 2x2 grid; each runs under the herdr TUI and under herdr-core. |
+| `skills/conduct/` | The conductor. `scripts/watch.*` waits for a session, review request or pipeline to settle, `read-session.*` reads a session in one call, `open-slot.*` opens a slot, in the TUI's 2x2 grid or where the app places it; each runs under both runtimes. |
 | `skills/review-request/` | Review and respond; `FORGE.md` holds the GitHub and GitLab commands it reads and posts with. |
 | `skills/ship-it-to/`, `skills/daily-recap/`, `skills/jira-comment/` | Promotion, the daily recap (`scripts/collect-evidence.*`), the ticket comment. |
 | `agents/` | Eight ticket executors, one per tier and effort, four read-only scouts, the clerk and `vault-scribe`. `agents/codex/*.toml` holds the same fourteen for Codex. |
