@@ -66,14 +66,35 @@ Invoke-Case 'watch, herdr-core: a held target settles on a status change, not on
     Use-Core
     $changed = New-WcTerminal 'working' 4
     Set-WcFixture @((New-WcTerminal 'idle' 4), (New-WcTerminal 'idle' 4), $changed)
-    Assert-Run (Invoke-WcWatch 't5:0:held') 0 @('settled t5 working', $changed) @($wcGet, $wcGet, $wcGet)
+    Assert-Run (Invoke-WcWatch 't5:4:held') 0 @('settled t5 working', $changed) @($wcGet, $wcGet, $wcGet)
 }
 
 Invoke-Case 'watch, herdr-core: a held target settles on a turn change' {
     Use-Core
     $changed = New-WcTerminal 'idle' 5
     Set-WcFixture @((New-WcTerminal 'idle' 4), $changed)
-    Assert-Run (Invoke-WcWatch 't5:0:held') 0 @('settled t5 idle', $changed) @($wcGet, $wcGet)
+    Assert-Run (Invoke-WcWatch 't5:4:held') 0 @('settled t5 idle', $changed) @($wcGet, $wcGet)
+}
+
+Invoke-Case 'watch, herdr-core: a held target whose turn is already above its seq settles at once' {
+    Use-Core
+    $settled = New-WcTerminal 'idle' 5
+    Set-WcFixture @($settled)
+    Assert-Run (Invoke-WcWatch 't5:4:held') 0 @('settled t5 idle', $settled) @($wcGet)
+}
+
+Invoke-Case 'watch, herdr-core: a target first polled blocked settles when the dialog is answered without a turn' {
+    Use-Core
+    $answered = New-WcTerminal 'idle' 4
+    Set-WcFixture @((New-WcTerminal 'blocked' 4), (New-WcTerminal 'blocked' 4), $answered)
+    Assert-Run (Invoke-WcWatch 't5:4') 0 @('settled t5 idle', $answered) @($wcGet, $wcGet, $wcGet)
+}
+
+Invoke-Case 'watch, herdr-core: a target first polled blocked does not settle on working' {
+    Use-Core
+    $settled = New-WcTerminal 'done' 5
+    Set-WcFixture @((New-WcTerminal 'blocked' 4), (New-WcTerminal 'working' 4), $settled) @($wcDone)
+    Assert-Run (Invoke-WcWatch 't5:4') 0 @('settled t5 done', $settled) @($wcGet, $wcGet, $wcGet, $wcRead)
 }
 
 Invoke-Case 'watch, herdr-core: a terminal that does not exist is gone' {

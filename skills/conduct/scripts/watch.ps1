@@ -13,10 +13,17 @@ otherwise. One process watches every target given, polling each of them:
                             --json` is not working. When an idle or done session's last outcome line
                             on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on
                             executors`, that is a pause, not a settle: the watcher takes that number
-                            as the new baseline and keeps waiting.
+                            as the new baseline and keeps waiting. Under herdr-core, where its first
+                            poll read blocked, it also settles at the first poll that reads idle,
+                            done, unknown or no-agent at that same turn: a dialog answered without a
+                            turn, never a pause. From blocked to working it waits for the turn.
   <name>:<after-seq>:held   a held herdr agent: settles at any state change after <after-seq>,
                             which is the user answering or resuming it in its pane. Under herdr-core
-                            it settles when `turn` or the status differs from its first poll's.
+                            it settles when `turn` is above <after-seq>, the first poll included,
+                            and otherwise when `turn` or the status differs from its first poll's.
+                            Under herdr-core neither form sees a change made without a turn between
+                            the conductor's read and the first poll, such as a dialog answered in
+                            those seconds: that target waits for a later change or the timeout.
   <folder>!<n>              review request <n> of the repository in <folder>, on GitLab or GitHub
                             as its origin remote says: settles when it is merged or closed.
   <folder>@<sha>            the pipeline of the full commit <sha> there: settles when it finishes.
@@ -54,6 +61,7 @@ $onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 $hcNotFound = 3
 $reportedStates = @('working', 'blocked', 'idle', 'done')
 $settled = @('idle', 'done', 'blocked', 'unknown')
+$answered = @('idle', 'done', 'unknown', 'no-agent')
 $outcome = 'orchestrate: (done|stopped|waiting on executors)'
 $pause = 'orchestrate: waiting on executors'
 $pipelineDone = @('success', 'failed', 'canceled', 'skipped', 'manual')
@@ -130,15 +138,24 @@ function Get-CoreStatus($Terminal) {
     return 'unknown'
 }
 
-function Test-CoreSettled($Target, [string]$Status, [long]$Turn, [int]$Count) {
-    if ($Target.Kind -eq 'held') {
-        $seen = "$Turn $Status"
-        if ($null -eq $Target.Seen) {
-            $Target.Seen = $seen
-            return $false
-        }
-        return ($Target.Seen -cne $seen)
+function Test-CoreChanged($Target, [string]$Status, [long]$Turn) {
+    if ($Turn -gt $Target.After) { return $true }
+    $seen = "$Turn $Status"
+    if ($null -eq $Target.Seen) {
+        $Target.Seen = $seen
+        return $false
     }
+    return ($Target.Seen -cne $seen)
+}
+
+function Test-CoreAnswered($Target, [string]$Status, [long]$Turn) {
+    if ($null -eq $Target.Seen) { $Target.Seen = "$Turn $Status" }
+    return ($Target.Seen -ceq "$Turn blocked" -and $answered -contains $Status)
+}
+
+function Test-CoreSettled($Target, [string]$Status, [long]$Turn, [int]$Count) {
+    if ($Target.Kind -eq 'held') { return (Test-CoreChanged $Target $Status $Turn) }
+    if (Test-CoreAnswered $Target $Status $Turn) { return $true }
     if ($Turn -le $Target.After -or $Status -eq 'working') { return $false }
     if (@('idle', 'done') -contains $Status -and (Test-Paused $Target.Ref $Count)) {
         $Target.After = $Turn

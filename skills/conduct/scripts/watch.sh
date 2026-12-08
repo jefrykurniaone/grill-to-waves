@@ -11,10 +11,17 @@
 #                             --json` is not working. When an idle or done session's last outcome line
 #                             on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on
 #                             executors`, that is a pause, not a settle: the watcher takes that number
-#                             as the new baseline and keeps waiting.
+#                             as the new baseline and keeps waiting. Under herdr-core, where its first
+#                             poll read blocked, it also settles at the first poll that reads idle,
+#                             done, unknown or no-agent at that same turn: a dialog answered without a
+#                             turn, never a pause. From blocked to working it waits for the turn.
 #   <name>:<after-seq>:held   a held herdr agent: settles at any state change after <after-seq>,
 #                             which is the user answering or resuming it in its pane. Under herdr-core
-#                             it settles when `turn` or the status differs from its first poll's.
+#                             it settles when `turn` is above <after-seq>, the first poll included,
+#                             and otherwise when `turn` or the status differs from its first poll's.
+#                             Under herdr-core neither form sees a change made without a turn between
+#                             the conductor's read and the first poll, such as a dialog answered in
+#                             those seconds: that target waits for a later change or the timeout.
 #   <folder>!<n>              review request <n> of the repository in <folder>, on GitLab or GitHub
 #                             as its origin remote says: settles when it is merged or closed.
 #   <folder>@<sha>            the pipeline of the full commit <sha> there: settles when it finishes.
@@ -65,6 +72,7 @@ hosts=()
 paths=()
 failures=()
 held_seen=()
+first_reads=()
 
 is_number() {
   case "$1" in '' | *[!0-9]*) return 1 ;; esac
@@ -168,13 +176,20 @@ core_gone() {
 
 core_changed() {
   local seen="$3 $2"
+  [ "$3" -le "${afters[$1]}" ] || return 0
   [ -n "${held_seen[$1]:-}" ] || { held_seen[$1]="$seen"; return 1; }
   [ "${held_seen[$1]}" != "$seen" ]
+}
+
+core_answered() {
+  [ -n "${first_reads[$1]:-}" ] || first_reads[$1]="$3 $2"
+  [ "${first_reads[$1]}" = "$3 blocked" ] && [[ "$2" =~ ^(idle|done|unknown|no-agent)$ ]]
 }
 
 core_settled() {
   local i=$1 status=$2 turn=$3
   [ "${kinds[$i]}" = held ] && { core_changed "$i" "$status" "$turn"; return; }
+  core_answered "$i" "$status" "$turn" && return 0
   [ "$turn" -gt "${afters[$i]}" ] && [ "$status" != working ] || return 1
   [ "$status" = idle ] || [ "$status" = done ] || return 0
   paused "${refs[$i]}" || return 0
