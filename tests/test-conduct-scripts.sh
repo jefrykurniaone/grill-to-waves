@@ -35,6 +35,7 @@ run_case() {
   : > "$CASE_DIR/calls.log"
   log="$CASE_DIR/case.log"
   (
+    # shellcheck disable=SC2030  # the case runs in its own subshell on purpose
     export HOME="$CASE_DIR/home" G2W_STUB_LOG="$CASE_DIR/calls.log" G2W_STUB_FIXTURE="$CASE_DIR/fixture.json"
     set -e
     "$@"
@@ -56,8 +57,10 @@ under_core() { export HC_TERMINAL_ID="${1:-t1}"; }
 
 under_tui() { export HERDR_ENV=1 TERM_PROGRAM=herdr; }
 
+# shellcheck disable=SC2031  # called only inside the case subshell, which sets it
 fixture() { cat > "$G2W_STUB_FIXTURE"; }
 
+# shellcheck disable=SC2031  # called only inside the case subshell, which sets it
 projects_dir() { printf '%s' "$HOME/.claude/projects"; }
 
 iso_of() { date -u -d "@$(($1 / 1000))" "+%Y-%m-%dT%H:%M:%S.$(printf '%03d' $(($1 % 1000)))Z"; }
