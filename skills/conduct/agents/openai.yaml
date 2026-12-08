@@ -3,7 +3,7 @@
 # `disable-model-invocation: true`: the skill runs only when the user types `$conduct`.
 interface:
   display_name: "Conduct"
-  short_description: "Drive a paired run's orchestrators across repositories in herdr"
+  short_description: "Drive a paired run's orchestrators across repositories from herdr"
   default_prompt: "Use $conduct to drive this paired run in its run order."
 
 policy:

@@ -344,7 +344,7 @@ payments-service   /orchestrate map <its map> + wave 1
 portal             /orchestrate map <its map> + wave 1     # · borrows payments-service
 ```
 
-Then the lines that make those launches from one herdr pane, run from the folder that holds the
+Then the lines that make those launches from herdr (the TUI or the app), run from the folder that holds the
 repositories:
 
 ```
