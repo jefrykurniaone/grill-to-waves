@@ -125,12 +125,15 @@ Done when all of them hold.
    named or not, which you address by its terminal address — is the
    user's own session in that working copy: name it and ask whether to drive it, which clears its
    conversation before each launch (Stage 3), or wait, because a second session there is the
-   collision SESSIONS.md stops on. Go-aheads, the owner's go-on past a parked launch (Stage 2) and
-   relays from before a context clear are kept nowhere: ask for them again.
+   collision SESSIONS.md stops on. Under herdr-core, a terminal in that repository's root that
+   reads `unknown` and is not a shell at its prompt, such as an editor or a Codex session started
+   by hand, is named to the user and asked about, as the user's own session is. Go-aheads, the
+   owner's go-on past a parked launch (Stage 2) and relays from before a context clear are kept
+   nowhere: ask for them again.
 
    Then judge each repository's claim — its file, its line and every move-aside file judged as a
    claim (step 2) — by the table in `/orchestrate`'s CLAIMS.md and the rules under it (*A claim found*), as
-   that repository's next launch's guard would, under your own runtime's rows of that table,
+   that repository's next launch's guard would, with your own runtime's pane read,
    read-only and with your own pane reads: the pane list above, the pane the claim names
    (RUNTIMES.md, *Read a pane*: under herdr-core by CLAIMS.md, *A pane read under herdr-core*), and
    for `idle` or `done` its last outcome line (*Reading a session*, Stage 4). Read the pane a claim
@@ -456,8 +459,8 @@ outcome line can still show an old pause line.
     where it qualifies (Stage 2) or held; the user may answer in that tab or through you.
   - No outcome line: the turn ended without saying how, through an API error, a usage limit, an
     interrupt or a context limit. Tell the user, with the screen's last lines. It is held.
-- **`unknown`**, or exit 1 (the session is gone): read the pane and tell the user. Send a launch line
-  again only after the pane shows it never arrived.
+- **`unknown`** or **`no-agent`** (herdr-core), or exit 1 (the session is gone): read the pane and
+  tell the user. Send a launch line again only after the pane shows it never arrived.
 - **`<folder>!<n>` merged**: watch `<folder>@<commit>` in its place. Closed: tell the user.
 - **`<folder>@<sha>`**: `success` is a line of the report; any other state goes to the user with its
   `url`.
@@ -513,8 +516,9 @@ run order as *Occupied by a session outside the run order* (Stage 2) says, each
 relayed question still unanswered, and the next `/conduct` line — without `+ watch`, the line to run
 once a session settles. It names the sessions still running, read from your runtime's list
 (RUNTIMES.md, *List sessions*) at the
-stop because the user may have closed one meanwhile, by pane label (a slot's `conduct.slot` label
-under herdr-core) or tab, and marks as safe
+stop because the user may have closed one meanwhile, by pane label or tab: under herdr-core a
+slot's `conduct.slot` label, read with `hc get <terminal> --json` per terminal, since `hc ls`
+carries no labels. It marks as safe
 to close each one whose repository has no launch left: an idle session still holds memory. The slots
 stay open at the stop, and closing them is the user's. A wave that is not in the run order, such as
 a follow-up added after planning, is named with its repository's own `/orchestrate` line for the user

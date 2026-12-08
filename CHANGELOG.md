@@ -41,21 +41,24 @@ Run the installer again, so `skills/conduct/RUNTIMES.md` and the herdr-core bran
 ### Changed
 
 - **`orchestrate`:** Stage 1 picks the runtime: the herdr TUI inside a TUI pane (`HERDR_ENV=1`),
-  herdr-core where `HC_TERMINAL_ID` is set outside one, the TUI otherwise. A claim's server and
-  pane are the runtime's own (`hc:<core id>` and a terminal under herdr-core); its fields are
-  unchanged, and a claim written under the other runtime is read as another server's. A pane read
-  under herdr-core takes the status as the core reports it; a terminal that holds no agent is
-  told apart only by a reported status that is gone and a foreground process that is the terminal's
-  own, so a live session that never reports is asked about, never taken over. Only a terminal the
-  core no longer has, or one that finished, is gone; any other failed read is unknown.
+  herdr-core where `HC_TERMINAL_ID` is set outside one, and neither runtime otherwise, outside
+  herdr. A claim's server and pane are the runtime's own (`hc:<core id>` and a terminal under
+  herdr-core); its fields are unchanged, and a claim written under the other runtime is read as
+  another server's. A pane read under herdr-core takes the status as the core reports it; a terminal
+  that holds no agent is told apart only by a reported status that is gone and a foreground process
+  that is the terminal's own, so a live session that never reports is asked about, never taken over.
+  Only a terminal the core no longer has, or one that finished, is gone; any other failed read is
+  unknown.
 - **`conduct`:** `RUNTIMES.md` is new: one table of every act the stages name with its herdr TUI
   and herdr-core command, and the herdr-core facts behind them. Stages 0 to 5 name the runtime
   where they differ. `scripts/read-session.*` reads a session under herdr-core, with the screen and
   a transcript only where one is unambiguous. `scripts/open-slot.*` opens a conductor slot under
   herdr-core: at most three beside the conductor, `--replace` refilling one, a slot that stops on a
   question reported as not ready. `scripts/watch.*` waits for a session under herdr-core, with the
-  pause line read and waited through. Its sends under herdr-core go untagged, so a slash command
-  such as `/orchestrate` or `/clear` runs as a command and not as plain text. A new script contract test,
+  pause line read and waited through, a target first read `blocked` settling when its dialog is
+  answered without a turn, and a held target settling at once where a turn ended since its read.
+  Its sends under herdr-core go untagged, so a slash command such as `/orchestrate` or `/clear`
+  runs as a command and not as plain text. A new script contract test,
   `tests/test-conduct-scripts.sh` and `.ps1`, runs in CI.
 
 ## v0.2.1 — 2026-12-07
