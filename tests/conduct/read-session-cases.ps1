@@ -46,6 +46,17 @@ function Test-RsSilent([bool]$Reported, [long]$ForegroundPid, [string]$Expected)
     Assert-RsScreenRead (Invoke-ConductScript 'read-session.ps1' @('t5')) $Expected 3
 }
 
+function Test-RsGetFails([int]$Code, [string]$Kind) {
+    Use-Core
+    $answer = "{`"error`":{`"kind`":`"$Kind`",`"message`":`"the core did not answer`"}}"
+    Set-Fixture @(
+        @{ program = 'hc'; args = @('get', 't5', '--json'); stderr = $answer; 'exit' = $Code },
+        @{ program = 'hc'; args = @('read', 't5', '--lines', '40'); stderr = $answer; 'exit' = $Code }
+    )
+    $expected = @('status unknown', 'seq 0', 'transcript none', 'outcome none', 'user-turn-after unknown', 'screen', $answer)
+    Assert-Run (Invoke-ConductScript 'read-session.ps1' @('t5')) 0 $expected @($rsGetCall, $rsReadCall)
+}
+
 function New-RsSettled([long]$Turn, [long]$Changed) { return (New-RsTerminal (New-RsStatus 'done') $true 4100 $Turn $Changed) }
 
 Invoke-Case 'read-session, herdr-core: working reads as working, seq from turn' { Test-RsStatus 'working' 'working' }
@@ -71,6 +82,9 @@ Invoke-Case 'read-session, herdr-core: a finished terminal is gone' {
     Set-Fixture @(@{ program = 'hc'; args = @('get', 't5', '--json'); stdout = $answer })
     Assert-Run (Invoke-ConductScript 'read-session.ps1' @('t5')) 1 @('gone t5', $answer) @($rsGetCall)
 }
+
+Invoke-Case 'read-session, herdr-core: any other failed hc get reads as unknown, never gone' { Test-RsGetFails 1 'unavailable' }
+Invoke-Case 'read-session, herdr-core: exit 3 of another kind is not not_found, so unknown' { Test-RsGetFails 3 'machine_unknown' }
 
 Invoke-Case 'read-session, herdr-core: the one transcript of the folder, older and subagent files aside' {
     Use-Core
@@ -116,10 +130,11 @@ Invoke-Case 'read-session, herdr-core: a session begun after this one settled fa
     Assert-RsScreenRead (Invoke-ConductScript 'read-session.ps1' @('t5')) 'done' 2
 }
 
-function Test-RsTui([bool]$Nested) {
+function Test-RsTui([string]$Layer) {
     $session = '0a8c2a5e-7f7e-4c55-9d1e-2b6f3c1d9e01'
     Use-Tui
-    if ($Nested) { Use-Core 't9' }
+    if ($Layer -ne 'alone') { Use-Core 't9' }
+    if ($Layer -eq 'multiplexer') { $env:TERM_PROGRAM = 'tmux' }
     $path = Write-Transcript "$rsDir/$session.jsonl" ($rsCreated + 120000) (Get-TurnLines ($rsCreated + 60000) 'Run the map' $rsMerged)
     $agent = @{ agent = 'claude'; agent_status = 'done'; state_change_seq = 9; agent_session = @{ kind = 'id'; value = $session } }
     Set-Fixture @(@{ program = 'herdr'; args = @('agent', 'get', 'repo-a'); stdout = @{ result = @{ agent = $agent } } })
@@ -127,5 +142,6 @@ function Test-RsTui([bool]$Nested) {
     Assert-Run (Invoke-ConductScript 'read-session.ps1' @('repo-a')) 0 $expected @('herdr agent get repo-a')
 }
 
-Invoke-Case 'read-session, herdr TUI: a settled session reads as before' { Test-RsTui $false }
-Invoke-Case 'read-session, herdr TUI: the TUI wins inside a herdr-core terminal' { Test-RsTui $true }
+Invoke-Case 'read-session, herdr TUI: a settled session reads as before' { Test-RsTui 'alone' }
+Invoke-Case 'read-session, herdr TUI: the TUI wins inside a herdr-core terminal' { Test-RsTui 'nested' }
+Invoke-Case 'read-session, herdr TUI: a multiplexer inside a TUI pane, inside the app, reads the TUI' { Test-RsTui 'multiplexer' }

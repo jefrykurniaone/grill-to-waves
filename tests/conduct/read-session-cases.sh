@@ -70,6 +70,19 @@ rs_case_gone_finished() {
   printf 'hc get t5 --json\n' | expect_calls
 }
 
+rs_case_get_fails() {
+  local answer
+  under_core
+  answer="$(jq -cn --arg kind "$2" '{error: {kind: $kind, message: "the core did not answer"}}')"
+  jq -n --argjson code "$1" --arg answer "$answer" '{calls: [
+    {program: "hc", args: ["get", "t5", "--json"], stderr: $answer, exit: $code},
+    {program: "hc", args: ["read", "t5", "--lines", "40"], stderr: $answer, exit: $code}]}' | fixture
+  run_script read-session.sh t5
+  expect_code 0
+  printf 'status unknown\nseq 0\ntranscript none\noutcome none\nuser-turn-after unknown\nscreen\n%s\n' "$answer" | expect_out
+  printf 'hc get t5 --json\nhc read t5 --lines 40\n' | expect_calls
+}
+
 rs_settled_terminal() {
   rs_terminal '{"app": "claude-code", "state": "done"}' true 4100 "$1" "$2"
 }
@@ -156,7 +169,13 @@ rs_case_later_session() {
 rs_case_tui() {
   local session=0a8c2a5e-7f7e-4c55-9d1e-2b6f3c1d9e01
   under_tui
-  if [ "$1" = nested ]; then under_core t9; fi
+  case "$1" in
+    nested) under_core t9 ;;
+    multiplexer)
+      under_core t9
+      export TERM_PROGRAM=tmux
+      ;;
+  esac
   turn_lines "$((RS_CREATED + 60000))" "Run the map" $'All merged.\n\norchestrate: done - 2 tickets merged' \
     | write_transcript "$RS_DIR/$session.jsonl" "$((RS_CREATED + 120000))"
   jq -n --arg session "$session" '{calls: [{program: "herdr", args: ["agent", "get", "repo-a"], stdout: {result: {agent: {
@@ -179,6 +198,8 @@ run_case "read-session, herdr-core: a silent direct program reads as unknown, ne
 run_case "read-session, herdr-core: a silent program under the shell reads as unknown" rs_case_silent true 4200 unknown
 run_case "read-session, herdr-core: a terminal that does not exist is gone" rs_case_gone_missing
 run_case "read-session, herdr-core: a finished terminal is gone" rs_case_gone_finished
+run_case "read-session, herdr-core: any other failed hc get reads as unknown, never gone" rs_case_get_fails 1 unavailable
+run_case "read-session, herdr-core: exit 3 of another kind is not not_found, so unknown" rs_case_get_fails 3 machine_unknown
 run_case "read-session, herdr-core: the one transcript of the folder, older and subagent files aside" rs_case_single_transcript
 run_case "read-session, herdr-core: a drive-letter folder maps to its C-- project directory" rs_case_windows_folder
 run_case "read-session, herdr-core: a /clear and a turn after it is not ambiguous" rs_case_clear_then_turn
@@ -187,3 +208,4 @@ run_case "read-session, herdr-core: a second session writing during the turn fal
 run_case "read-session, herdr-core: a session begun after this one settled falls back to the screen" rs_case_later_session
 run_case "read-session, herdr TUI: a settled session reads as before" rs_case_tui alone
 run_case "read-session, herdr TUI: the TUI wins inside a herdr-core terminal" rs_case_tui nested
+run_case "read-session, herdr TUI: a multiplexer inside a TUI pane, inside the app, reads the TUI" rs_case_tui multiplexer

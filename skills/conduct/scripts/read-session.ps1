@@ -3,13 +3,15 @@
 Print what a conductor needs from one agent session, in one call, under either herdr runtime.
 
 .DESCRIPTION
-Read-only. The runtime is the herdr TUI where HERDR_ENV=1 and TERM_PROGRAM=herdr, herdr-core (the
-herdr app) where HC_TERMINAL_ID is set, and the TUI otherwise. Under both it prints, one per line:
+Read-only. The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one
+included), herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI
+otherwise. Under both it prints, one per line:
   status <state>                   the TUI: `herdr agent get`'s agent_status. herdr-core: from
                                    `hc get <name> --json`, its status as is for working, blocked,
                                    idle and done; error as done; no-agent where no status is
                                    reported now, one was before (reported: true) and the foreground
-                                   pid is the terminal's pid (its shell is back); unknown otherwise
+                                   pid is the terminal's pid (its shell is back); unknown otherwise,
+                                   and wherever `hc get` fails other than not_found (seq 0)
   seq <n>                          the number a watcher starts from: state_change_seq, or turn
   transcript <path>|none           the session's transcript: the TUI's from herdr's agent_session,
                                    Claude Code's under ~/.claude/projects/, Codex's under
@@ -23,8 +25,8 @@ and, when the session is blocked or unknown, or has no transcript, `screen` and 
 `herdr agent read`, or `hc read <name> --lines <n>`. A screen is plain text, so Claude Code's prompt
 suggestion, the dim ghost text on its empty input line, reads there as typed: the input line is
 never evidence that the user typed anything.
-Exits 1 with `gone <name>` and herdr's error when the agent is gone, or with herdr-core's answer
-when the terminal does not exist or has finished; 2 on a malformed argument.
+Exits 1 with `gone <name>` and herdr's error when the agent is gone, or with herdr-core's answer when
+the terminal does not exist (exit 3, kind not_found) or has finished; 2 on a malformed argument.
 
 herdr-core's transcript is Claude Code's, read only where a status is reported. The folder is the
 foreground's cwd, or the launch cwd without one. Its project directory is <config>/projects/<dir>,
@@ -39,8 +41,7 @@ unless it is ambiguous, which prints none and the screen instead:
   - another counted file was modified more than 5 s after it began: two conversations ran at once,
     such as a second live session writing during this session's latest turn.
 A /clear is never ambiguous: it moves the status, done to idle, as it begins the new file, and the
-old file's last write lands within a second after the new file's first (0.1 s measured on Linux),
-so the old file can still be the last modified.
+old file's last write lands within a second after the new file's first (0.1 s measured on Linux).
 
 Runs under Windows PowerShell 5.1 and PowerShell 7.
 
@@ -53,7 +54,8 @@ param(
 )
 
 $outcomePattern = '^\s*orchestrate: (done|stopped|waiting on executors)'
-$onCore = [bool]$env:HC_TERMINAL_ID -and -not ($env:HERDR_ENV -eq '1' -and $env:TERM_PROGRAM -eq 'herdr')
+$onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
+$hcNotFound = 3
 $coreToleranceMs = 5000
 $reportedStates = @('working', 'blocked', 'idle', 'done')
 
@@ -206,9 +208,9 @@ function Get-Transcript($Agent) {
     return $null
 }
 
-function Get-UnixMs([datetime]$Time) {
-    return ([DateTimeOffset]$Time.ToUniversalTime()).ToUnixTimeMilliseconds()
-}
+function Get-UnixMs([datetime]$Time) { return ([DateTimeOffset]$Time.ToUniversalTime()).ToUnixTimeMilliseconds() }
+
+function ConvertFrom-CoreAnswer([string]$Text) { try { return ($Text | ConvertFrom-Json) } catch { return $null } }
 
 function Get-CoreStatus($Terminal) {
     $state = if ($Terminal.status) { $Terminal.status.state } else { $null }
@@ -223,26 +225,22 @@ function Get-TranscriptStart($File) {
     $first = Select-String -LiteralPath $File.FullName -Pattern '"timestamp": *"([^"]+)"' -List | Select-Object -First 1
     $stamp = [DateTimeOffset]::MinValue
     $styles = [Globalization.DateTimeStyles]::AssumeUniversal
-    $culture = [Globalization.CultureInfo]::InvariantCulture
-    if ($first -and [DateTimeOffset]::TryParse($first.Matches[0].Groups[1].Value, $culture, $styles, [ref]$stamp)) { return $stamp.ToUnixTimeMilliseconds() }
+    if ($first -and [DateTimeOffset]::TryParse($first.Matches[0].Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$stamp)) { return $stamp.ToUnixTimeMilliseconds() }
     return Get-UnixMs $File.LastWriteTimeUtc
 }
 
 function Get-CoreTranscript($Terminal) {
     $folder = if ($Terminal.foreground -and $Terminal.foreground.cwd) { $Terminal.foreground.cwd } else { $Terminal.cwd }
     $config = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
-    if (-not $folder) { return $null }
-    $dir = Join-Path (Join-Path $config 'projects') ($folder -creplace '[^A-Za-z0-9]', '-')
+    $dir = [System.IO.Path]::Combine($config, 'projects', ($folder -creplace '[^A-Za-z0-9]', '-'))
     if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
     $counted = @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File -ErrorAction SilentlyContinue |
-            Where-Object { (Get-UnixMs $_.LastWriteTimeUtc) -ge [double]$Terminal.created_ms } |
-            ForEach-Object { [pscustomobject]@{ File = $_; Begun = (Get-TranscriptStart $_) } } |
+            Where-Object { (Get-UnixMs $_.LastWriteTimeUtc) -ge [double]$Terminal.created_ms } | ForEach-Object { [pscustomobject]@{ File = $_; Begun = (Get-TranscriptStart $_) } } |
             Sort-Object Begun -Descending)
     if ($counted.Count -eq 0) { return $null }
     $begun = $counted[0].Begun
     if ($begun -gt [double]$Terminal.status_ms + $coreToleranceMs) { return $null }
-    $late = @($counted | Select-Object -Skip 1 | Where-Object { (Get-UnixMs $_.File.LastWriteTimeUtc) -gt $begun + $coreToleranceMs })
-    if ($late.Count -gt 0) { return $null }
+    if (@($counted | Select-Object -Skip 1 | Where-Object { (Get-UnixMs $_.File.LastWriteTimeUtc) -gt $begun + $coreToleranceMs }).Count -gt 0) { return $null }
     return $counted[0].File.FullName
 }
 
@@ -253,14 +251,16 @@ function Read-Screen([string]$Agent, [int]$Count) {
 
 if ($onCore) {
     $text = (& hc get $Name --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
-    $terminal = if ($LASTEXITCODE -eq 0) { $text | ConvertFrom-Json } else { $null }
-    if (-not $terminal -or $terminal.state -ne 'live') {
+    $code = $LASTEXITCODE
+    $terminal = ConvertFrom-CoreAnswer $text
+    if (($code -eq $hcNotFound -and $terminal.error.kind -eq 'not_found') -or ($code -eq 0 -and $terminal.state -eq 'finished')) {
         Write-Output "gone $Name"
         Write-Output $text
         exit 1
     }
-    $status = Get-CoreStatus $terminal
-    $seq = $terminal.turn
+    $seq = if ($terminal.turn) { $terminal.turn } else { 0 }
+    if ($code -ne 0 -or $terminal.state -ne 'live') { $terminal = $null }
+    $status = if ($terminal) { Get-CoreStatus $terminal } else { 'unknown' }
     $transcript = if ($reportedStates -contains $status) { Get-CoreTranscript $terminal } else { $null }
     $kind = 'claude'
 } else {

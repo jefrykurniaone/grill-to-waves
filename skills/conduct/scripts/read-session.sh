@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Print what a conductor needs from one agent session, in one call, under either herdr runtime.
 #
-# Read-only. The runtime is the herdr TUI where HERDR_ENV=1 and TERM_PROGRAM=herdr, herdr-core (the
-# herdr app) where HC_TERMINAL_ID is set, and the TUI otherwise. Under both it prints, one per line:
+# Read-only. The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one
+# included), herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI
+# otherwise. Under both it prints, one per line:
 #   status <state>                   the TUI: `herdr agent get`'s agent_status. herdr-core: from
 #                                    `hc get <name> --json`, its status as is for working, blocked,
 #                                    idle and done; error as done; no-agent where no status is
 #                                    reported now, one was before (reported: true) and the foreground
-#                                    pid is the terminal's pid (its shell is back); unknown otherwise
+#                                    pid is the terminal's pid (its shell is back); unknown otherwise,
+#                                    and wherever `hc get` fails other than not_found (seq 0)
 #   seq <n>                          the number a watcher starts from: state_change_seq, or turn
 #   transcript <path>|none           the session's transcript: the TUI's from herdr's agent_session,
 #                                    Claude Code's under ~/.claude/projects/, Codex's under
@@ -22,7 +24,8 @@
 # suggestion, the dim ghost text on its empty input line, reads there as typed: the input line is
 # never evidence that the user typed anything.
 # Exits 1 with `gone <name>` and herdr's error when the agent is gone, or with herdr-core's answer
-# when the terminal does not exist or has finished; 2 on a malformed argument. Requires jq.
+# when the terminal does not exist (exit 3, kind not_found) or has finished; 2 on a malformed
+# argument. Requires jq.
 #
 # herdr-core's transcript is Claude Code's, read only where a status is reported. The folder is the
 # foreground's cwd, or the launch cwd without one. Its project directory is <config>/projects/<dir>,
@@ -37,8 +40,7 @@
 #   - another counted file was modified more than 5 s after it began: two conversations ran at once,
 #     such as a second live session writing during this session's latest turn.
 # A /clear is never ambiguous: it moves the status, done to idle, as it begins the new file, and the
-# old file's last write lands within a second after the new file's first (0.1 s measured on Linux),
-# so the old file can still be the last modified.
+# old file's last write lands within a second after the new file's first (0.1 s measured on Linux).
 #
 #   ./scripts/read-session.sh [--lines <n>] <name>
 set -u
@@ -132,9 +134,8 @@ transcript_of() {
 }
 
 runtime=tui
-if [ "${HERDR_ENV:-}" != 1 ] || [ "${TERM_PROGRAM:-}" != herdr ]; then
-  [ -z "${HC_TERMINAL_ID:-}" ] || runtime=core
-fi
+if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ]; then runtime=core; fi
+hc_not_found=3
 core_tolerance_ms=5000
 
 # shellcheck disable=SC2016
@@ -170,15 +171,32 @@ core_transcript() {
       END { if (!ambiguous) print newest }'
 }
 
+core_answer() {
+  local code=$1 out=$2
+  if [ "$code" = 0 ]; then
+    printf '%s' "$out" | jq -r 'if type == "object" then .state // "?" else "?" end' 2>/dev/null || echo '?'
+    return
+  fi
+  [ "$code" = "$hc_not_found" ] && [ "$(printf '%s' "$out" | jq -r '.error.kind? // ""' 2>/dev/null)" = not_found ] && echo gone
+}
+
 read_core() {
-  local out folder created changed
-  if ! out="$(hc get "$name" --json 2>&1)" || [ "$(printf '%s' "$out" | jq -r '.state' 2>/dev/null)" != live ]; then
+  local out code=0 answer folder created changed
+  out="$(hc get "$name" --json 2>&1)" || code=$?
+  answer="$(core_answer "$code" "$out")"
+  if [ "$answer" = gone ] || [ "$answer" = finished ]; then
     printf 'gone %s\n%s\n' "$name" "$out"
     exit 1
   fi
-  { IFS=$'\t' read -r status seq created changed && IFS= read -r folder; } < <(printf '%s' "$out" | jq -r "$core_status_filter")
   kind=claude
   transcript=
+  if [ "$answer" != live ]; then
+    status=unknown
+    seq="$(printf '%s' "$out" | jq -r '.turn? // 0' 2>/dev/null | head -n 1)"
+    seq="${seq:-0}"
+    return
+  fi
+  { IFS=$'\t' read -r status seq created changed && IFS= read -r folder; } < <(printf '%s' "$out" | jq -r "$core_status_filter")
   case "$status" in unknown | no-agent) ;; *) transcript="$(core_transcript "$folder" "$created" "$changed")" ;; esac
 }
 
