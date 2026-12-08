@@ -110,11 +110,14 @@ function Invoke-ConductScript([string]$Script, [string[]]$Arguments) {
     $preference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $output = @(& $shell -NoProfile -NonInteractive -File (Join-Path $scriptsDir $Script) @Arguments 2> $errorFile)
+        $items = @(& $shell -NoProfile -NonInteractive -File (Join-Path $scriptsDir $Script) @Arguments 2>&1)
         $code = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $preference
     }
+    $output = @($items | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    $errors = @($items | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { $_.Exception.Message })
+    [System.IO.File]::WriteAllText($errorFile, ($errors -join "`n"), $utf8NoBom)
     $calls = @([System.IO.File]::ReadAllLines($env:G2W_STUB_LOG))
     return New-Object psobject -Property @{ ExitCode = $code; Output = ($output -join "`n"); Calls = ($calls -join "`n") }
 }
