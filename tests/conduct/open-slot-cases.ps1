@@ -29,10 +29,29 @@ function New-OsConductorCall($Labels) {
     return @{ program = 'hc'; args = @('get', 't1', '--json'); stdout = @{ address = 't1'; state = 'live'; labels = $Labels } }
 }
 
-function Set-OsFixture($Slots, $Extra) {
+function Get-OsListed($Terminal) {
+    $entry = @{ address = $Terminal.address; agent = 'claude-code'; cwd = '/work'; state = $Terminal.state; status = 'idle'; turn = 1; where = 'tab-7' }
+    if ($Terminal.ContainsKey('name')) { $entry['name'] = $Terminal.name }
+    return $entry
+}
+
+function Get-OsGetCall($Terminal) {
+    $callArgs = @('get', $Terminal.address, '--json')
+    if ($Terminal.ContainsKey('gone')) {
+        $answer = @{ error = @{ kind = 'not_found'; message = "no terminal $($Terminal.address)" } }
+        return @{ program = 'hc'; args = $callArgs; stderr = $answer; 'exit' = 3 }
+    }
+    $plain = @{}
+    foreach ($key in @($Terminal.Keys | Where-Object { $_ -ne 'custom' })) { $plain[$key] = $Terminal[$key] }
+    return @{ program = 'hc'; args = $callArgs; stdout = $plain }
+}
+
+function Set-OsFixture($Terminals, $Extra) {
+    $listed = @(foreach ($terminal in @($Terminals)) { Get-OsListed $terminal })
     $ls = @{ program = 'hc'; args = @('ls', '--json', '--label', 'herdr.tab=tab-7')
-        stdout = @{ terminals = @($Slots); hidden_finished = 0; machines = @() } }
-    Set-Fixture (@((New-OsConductorCall @{ 'herdr.space' = $osSpace; 'herdr.tab' = $osTab }), $ls) + @($Extra))
+        stdout = @{ terminals = $listed; hidden_finished = 0 } }
+    $gets = @(foreach ($terminal in @($Terminals)) { if (-not $terminal.ContainsKey('custom')) { Get-OsGetCall $terminal } })
+    Set-Fixture (@((New-OsConductorCall @{ 'herdr.space' = $osSpace; 'herdr.tab' = $osTab }), $ls) + @($Extra) + $gets)
 }
 
 function Get-OsStartEntries([string]$Name, [string]$Address, $Terminal) {
@@ -43,9 +62,11 @@ function Get-OsStartEntries([string]$Name, [string]$Address, $Terminal) {
 }
 
 function Get-OsThreeSlots {
-    $shell = @{ address = 't8'; name = 'scratch'; state = 'live'; labels = @{ 'herdr.tab' = $osTab } }
+    $shell = @{ address = 't8'; state = 'live'; labels = @{ 'herdr.tab' = $osTab } }
     return @((New-OsSlot 't3' 'alpha'), (New-OsSlot 't4' 'beta'), $shell, (New-OsSlot 't5' 'gamma'))
 }
+
+$osSlotGets = @('hc get t3 --json', 'hc get t4 --json', 'hc get t8 --json', 'hc get t5 --json')
 
 function Invoke-OsOpen([string[]]$Options = @()) {
     return Invoke-ConductScript 'open-slot.ps1' ($Options + @('Portal', $script:osRoot, '-AgentArgs', $osAgentArgs))
@@ -68,36 +89,52 @@ Invoke-Case 'open-slot, herdr-core: a name clash gets the -2 suffix' {
     $taken = @{ error = @{ kind = 'name_taken'; message = 'the name portal is taken' } }
     $second = Get-OsStartEntries 'portal-2' 't6' (New-OsTerminal 't6' $osIdle 0)
     Set-OsFixture @((New-OsSlot 't3' 'other')) (@(@{ program = 'hc'; args = (Get-OsRunArgs 'portal'); stderr = $taken; 'exit' = 1 }) + $second)
-    Assert-Run (Invoke-OsOpen) 0 @('pane t6', 'session portal-2', 'seq 0') @('hc get t1 --json', $osLsCall, (Get-OsRunCall 'portal'), (Get-OsRunCall 'portal-2'), 'hc get t6 --json')
+    Assert-Run (Invoke-OsOpen) 0 @('pane t6', 'session portal-2', 'seq 0') @('hc get t1 --json', $osLsCall, 'hc get t3 --json', (Get-OsRunCall 'portal'), (Get-OsRunCall 'portal-2'), 'hc get t6 --json')
 }
 
 Invoke-Case 'open-slot, herdr-core: three slots in the tab are refused, counted by the conduct.slot label' {
     Use-Core
     Initialize-OsRoot
     Set-OsFixture (Get-OsThreeSlots) @()
-    Assert-Run (Invoke-OsOpen) 3 @() @('hc get t1 --json', $osLsCall)
+    Assert-Run (Invoke-OsOpen) 3 @() (@('hc get t1 --json', $osLsCall) + $osSlotGets)
     Assert-OsStderr 'refused: the tab already holds 3 slots'
 }
 
-Invoke-Case 'open-slot, herdr-core: --replace kills the slot, waits for it to finish, removes it, then opens the new one' {
+function Test-OsReplace([string]$Selector) {
     Use-Core
     Initialize-OsRoot
-    $replies = @(@{ stdout = @{ address = 't4'; state = 'live' } }, @{ stdout = @{ address = 't4'; state = 'finished' } })
+    $terminals = @(Get-OsThreeSlots | ForEach-Object { if ($_.address -eq 't4') { $_['custom'] = $true }; $_ })
+    $replies = @(
+        @{ stdout = (New-OsSlot 't4' 'beta') },
+        @{ stdout = @{ address = 't4'; state = 'live' } },
+        @{ stdout = @{ address = 't4'; state = 'finished' } }
+    )
     $ending = @(
         @{ program = 'hc'; args = @('kill', 't4'); stdout = @{ stopped = $true } },
         @{ program = 'hc'; args = @('get', 't4', '--json'); replies = $replies },
         @{ program = 'hc'; args = @('rm', 't4'); stdout = @{ removed = 't4' } }
     )
-    Set-OsFixture (Get-OsThreeSlots) ($ending + (Get-OsStartEntries 'portal' 't9' (New-OsTerminal 't9' $osIdle 1)))
-    $calls = @('hc get t1 --json', $osLsCall, 'hc kill t4', 'hc get t4 --json', 'hc get t4 --json', 'hc rm t4', (Get-OsRunCall 'portal'), 'hc get t9 --json')
-    Assert-Run (Invoke-OsOpen @('-Replace', 'beta')) 0 @('pane t9', 'session portal', 'seq 1') $calls
+    Set-OsFixture $terminals ($ending + (Get-OsStartEntries 'portal' 't9' (New-OsTerminal 't9' $osIdle 1)))
+    $calls = @('hc get t1 --json', $osLsCall) + $osSlotGets + @('hc kill t4', 'hc get t4 --json', 'hc get t4 --json', 'hc rm t4', (Get-OsRunCall 'portal'), 'hc get t9 --json')
+    Assert-Run (Invoke-OsOpen @('-Replace', $Selector)) 0 @('pane t9', 'session portal', 'seq 1') $calls
+}
+
+Invoke-Case 'open-slot, herdr-core: --replace by name kills the slot, waits for it to finish, removes it, then opens the new one' { Test-OsReplace 'beta' }
+Invoke-Case 'open-slot, herdr-core: --replace by address does the same' { Test-OsReplace 't4' }
+
+Invoke-Case 'open-slot, herdr-core: a terminal that vanished between hc ls and hc get is not a slot' {
+    Use-Core
+    Initialize-OsRoot
+    Set-OsFixture @((New-OsSlot 't3' 'alpha'), @{ address = 't4'; state = 'live'; gone = $true }) (Get-OsStartEntries 'portal' 't5' (New-OsTerminal 't5' $osIdle 0))
+    $calls = @('hc get t1 --json', $osLsCall, 'hc get t3 --json', 'hc get t4 --json', (Get-OsRunCall 'portal'), 'hc get t5 --json')
+    Assert-Run (Invoke-OsOpen) 0 @('pane t5', 'session portal', 'seq 0') $calls
 }
 
 Invoke-Case 'open-slot, herdr-core: --replace refuses a terminal that is not a slot' {
     Use-Core
     Initialize-OsRoot
     Set-OsFixture (Get-OsThreeSlots) @()
-    Assert-Run (Invoke-OsOpen @('-Replace', 't8')) 3 @() @('hc get t1 --json', $osLsCall)
+    Assert-Run (Invoke-OsOpen @('-Replace', 't8')) 3 @() (@('hc get t1 --json', $osLsCall) + $osSlotGets)
     Assert-OsStderr "refused: 't8' is not a conduct.slot terminal of this tab"
 }
 

@@ -13,11 +13,11 @@ where the open slots sit (so a slot closed by -Replace, or by hand, is refilled 
 grid), splits at 0.5, labels the new pane `conduct:<folder>` at once, and starts the agent with
 -AgentArgs, one string split on spaces (`--dangerously-skip-permissions --effort <level>`).
 Under herdr-core the conductor's space and tab are the `herdr.space` and `herdr.tab` labels of
-`hc get $env:HC_TERMINAL_ID` (exit 2 without them; -Kind codex is refused with exit 2). One background
-`hc run`, every option before the program, starts Claude Code with --json, --name, --cwd <root>,
---outlive-parent, --no-notify, the labels `herdr.space`, `herdr.tab` and `conduct.slot=<folder>`,
-then the agent arguments. Slots are the live terminals carrying `conduct.slot` and the conductor's
-`herdr.tab`; no width check applies. -Replace <slot> (an address or a name) runs `hc kill`, waits up
+`hc get $env:HC_TERMINAL_ID` (exit 2 without them; -Kind codex is refused with exit 2). Its slots are
+the terminals of `hc ls --json --label herdr.tab=<tab>` whose `hc get` labels carry `conduct.slot`
+(`hc ls` shows no labels); no width check applies. One background `hc run`, every option before the
+program, starts Claude Code with --json, --name, --cwd <root>, --outlive-parent, --no-notify, the
+labels `herdr.space`, `herdr.tab` and `conduct.slot=<folder>`, then the agent arguments. -Replace <slot> (an address or a name) runs `hc kill`, waits up
 to 10 s for the terminal to finish, runs `hc rm`, then opens the new slot. The script then waits up to
 60 s for the session's first reported status and prints its `turn` as the seq; with none by then it
 exits 4 as not ready. The session's name, under both runtimes, is the folder lower-cased, every
@@ -56,6 +56,7 @@ $statusWaitSeconds = 60
 $endWaitSeconds = 10
 $pollSeconds = 1
 $maxNameTries = 50
+$hcNotFound = 3
 $onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 
 function Exit-With([int]$Code, [string]$Message) {
@@ -185,9 +186,24 @@ function Get-CorePlace {
     Exit-With 2 "open-slot.ps1: terminal $env:HC_TERMINAL_ID carries no herdr.space and herdr.tab labels: run inside a terminal of the app's tab"
 }
 
+function Get-CoreTerminal([string]$Address) {
+    $text = (& hc get $Address --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $code = $LASTEXITCODE
+    $answer = ConvertFrom-CoreAnswer $text
+    if ($code -eq 0) { return $answer }
+    if ($code -eq $hcNotFound -and $answer.error.kind -eq 'not_found') { return $null }
+    Exit-With 1 $text
+}
+
 function Get-CoreSlot {
-    $terminals = @((Invoke-Hc ls --json --label "herdr.tab=$script:tab").terminals)
-    return @($terminals | Where-Object { $_ -and $null -ne (Get-Label $_ 'conduct.slot') })
+    $listed = @((Invoke-Hc ls --json --label "herdr.tab=$script:tab").terminals)
+    $slots = @()
+    foreach ($entry in $listed) {
+        if (-not $entry) { continue }
+        $terminal = Get-CoreTerminal $entry.address
+        if ($terminal -and $null -ne (Get-Label $terminal 'conduct.slot')) { $slots += $terminal }
+    }
+    return $slots
 }
 
 function Wait-CoreFinished([string]$Address) {

@@ -4,31 +4,30 @@
 #
 # The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one included),
 # herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI otherwise.
-# Under the herdr TUI the tab keeps one grid: one slot sits right of the conductor at 50:50, two stack
-# in the right column with the conductor full height on the left, and three make a 2x2 with the
-# conductor top-left. The script counts the tab's panes, picks the split target and direction from
-# where the open slots sit (so a slot closed by --replace, or by hand, is refilled into the same
-# grid), splits at 0.5, labels the new pane `conduct:<folder>` at once, and starts the agent with the
-# arguments after `--` (`--dangerously-skip-permissions`, `--effort <level>`).
+# Under the herdr TUI the tab keeps one grid (one slot right of the conductor at 50:50, two stacked
+# on the right, three as a 2x2), a slot closed by --replace or by hand is refilled into it, the new
+# pane is labelled `conduct:<folder>` at once, and the agent starts with the arguments after `--`
+# (`--dangerously-skip-permissions`, `--effort <level>`).
 # Under herdr-core the conductor's space and tab are the `herdr.space` and `herdr.tab` labels of
-# `hc get $HC_TERMINAL_ID` (exit 2 without them; --kind codex is refused with exit 2). One background
-# `hc run`, every option before the program, starts Claude Code with --json, --name, --cwd <root>,
-# --outlive-parent, --no-notify, the labels `herdr.space`, `herdr.tab` and `conduct.slot=<folder>`,
-# then the agent arguments. Slots are the live terminals carrying `conduct.slot` and the conductor's
-# `herdr.tab`; no width check applies. --replace <slot> (an address or a name) runs `hc kill`, waits up
-# to 10 s for the terminal to finish, runs `hc rm`, then opens the new slot. The script then waits up to
-# 60 s for the session's first reported status and prints its `turn` as the seq; with none by then it
-# exits 4 as not ready. The session's name, under both runtimes, is the folder lower-cased, every
-# character outside a-z, 0-9, _ and - replaced by -, prefixed r- when it does not start with a letter,
-# cut to 32 characters, and suffixed -2 (then -3, ...) on a clash (under herdr-core, on `name_taken`).
+# `hc get $HC_TERMINAL_ID` (exit 2 without them; --kind codex is refused with exit 2). Its slots are
+# the terminals of `hc ls --json --label herdr.tab=<tab>` whose `hc get` labels carry `conduct.slot`
+# (`hc ls` shows no labels); no width check applies. One background `hc run`, every option before the
+# program, starts Claude Code with --json, --name, --cwd <root>, --outlive-parent, --no-notify, the
+# labels `herdr.space`, `herdr.tab` and `conduct.slot=<folder>`, then the agent arguments. --replace
+# <slot> (an address or a name) runs `hc kill`, waits up to 10 s for it to finish, runs `hc rm`, then
+# opens the new slot. The script then waits up to 60 s for the session's first reported status and
+# prints its `turn` as the seq; with none by then it exits 4 as not ready.
+# The session's name, under both runtimes, is the folder lower-cased, every character outside a-z,
+# 0-9, _ and - replaced by -, prefixed r- when it does not start with a letter, cut to 32 characters,
+# and suffixed -2 (then -3, ...) on a clash (under herdr-core, on `name_taken`).
 # The contract does not change with the runtime. Prints `pane <id>` (herdr-core: the terminal's address),
 # `session <name>` and `seq <n>`, and exits 0. Exits 4 after the same three lines and `not-ready` with
 # the error (herdr-core: the reported kind and message) when the agent waits on a startup dialog; 3
 # with `refused: <why>` on stderr when the tab already holds four panes (herdr-core: three slots) or is
-# narrower than 120 columns (the TUI only), or --replace names no slot (the TUI: no `conduct:` pane of
-# this tab; herdr-core: no `conduct.slot` terminal of it); 1 with the runtime's error on stderr when a
-# herdr or hc call fails; 2 on a malformed argument. --replace first ends that slot: the caller has
-# judged its session free. --conductor names the TUI conductor's pane (default: $HERDR_PANE_ID). Needs jq.
+# narrower than 120 columns (the TUI only), or --replace names no slot of this tab; 1 with the runtime's
+# error on stderr when a herdr or hc call fails; 2 on a malformed argument. --replace first ends that
+# slot: the caller has judged its session free. --conductor names the TUI conductor's pane (default:
+# $HERDR_PANE_ID). Needs jq.
 #
 #   ./scripts/open-slot.sh [--kind claude|codex] [--replace <slot>] [--conductor <pane>] <folder> <root> [-- <agent args>]
 set -uo pipefail
@@ -58,6 +57,7 @@ status_wait_seconds=60
 end_wait_seconds=10
 poll_seconds=1
 max_name_tries=50
+hc_not_found=3
 kind=claude
 replace=
 conductor="${HERDR_PANE_ID:-}"
@@ -157,9 +157,7 @@ session_base() {
   printf '%s\n' "${base:0:$name_length}"
 }
 
-suffixed_name() {
-  printf '%s\n' "${1:0:$((name_length - ${#2} - 1))}-$2"
-}
+suffixed_name() { printf '%s\n' "${1:0:$((name_length - ${#2} - 1))}-$2"; }
 
 session_name() {
   local base taken candidate n=2
@@ -172,6 +170,7 @@ session_name() {
   done
   printf '%s\n' "$candidate"
 }
+
 open_under_tui() {
   local place tab workspace pane name start start_error start_status seq
   place="$(herdr_json pane get "$conductor" | jq -r '.result.pane | "\(.tab_id) \(.workspace_id)"')" || exit 1
@@ -211,9 +210,21 @@ core_place() {
 }
 
 core_slots() {
-  hc_json ls --json --label "herdr.tab=$tab" | jq -r '
-    [.terminals[] | select(.labels["conduct.slot"] != null)] as $slots
-    | ($slots | length), ($slots[] | "\(.address)\t\(.name // "")")'
+  local addresses address terminal line code found=
+  addresses="$(hc_json ls --json --label "herdr.tab=$tab" | jq -r '.terminals[].address')" || exit 1
+  while IFS= read -r address; do
+    [ -n "$address" ] || continue
+    code=0
+    terminal="$(hc get "$address" --json 2>&1)" || code=$?
+    if [ "$code" -ne 0 ]; then
+      [ "$code" = "$hc_not_found" ] && [ "$(printf '%s' "$terminal" | jq -r '.error.kind? // ""' 2>/dev/null)" = not_found ] && continue
+      fail "$terminal"
+    fi
+    line="$(printf '%s' "$terminal" | jq -r 'select(.labels["conduct.slot"] != null) | "\(.address)\t\(.name // "")"')"
+    [ -z "$line" ] || found+="$line"$'\n'
+  done <<<"$addresses"
+  printf '%s' "$found" | awk 'END { print NR }'
+  printf '%s' "$found"
 }
 
 core_wait_finished() {
@@ -235,21 +246,16 @@ core_replace() {
   hc_json rm "$target" >/dev/null
 }
 
-core_run() {
-  local run
-  run=(hc run --bg --json --name "$1" --cwd "$root" --outlive-parent --no-notify
-    --label "herdr.space=$space" --label "herdr.tab=$tab" --label "conduct.slot=$folder" claude)
-  [ "${#agent_args[@]}" -eq 0 ] || run+=("${agent_args[@]}")
-  "${run[@]}" 2>&1
-}
-
 core_start() {
-  local base candidate code n=2 out
+  local base candidate code n=2 out rest
+  rest=(--cwd "$root" --outlive-parent --no-notify
+    --label "herdr.space=$space" --label "herdr.tab=$tab" --label "conduct.slot=$folder" claude)
+  [ "${#agent_args[@]}" -eq 0 ] || rest+=("${agent_args[@]}")
   base="$(session_base "$folder")"
   candidate="$base"
   while :; do
     code=0
-    out="$(core_run "$candidate")" || code=$?
+    out="$(hc run --bg --json --name "$candidate" "${rest[@]}" 2>&1)" || code=$?
     [ "$code" -ne 0 ] || break
     [ "$(printf '%s' "$out" | jq -r '.error.kind? // ""' 2>/dev/null)" = name_taken ] && [ "$n" -le "$max_name_tries" ] || fail "$out"
     candidate="$(suffixed_name "$base" "$n")"
@@ -261,11 +267,10 @@ core_start() {
 }
 
 core_await_status() {
-  local deadline=$((SECONDS + status_wait_seconds)) out state
+  local deadline=$((SECONDS + status_wait_seconds)) out
   while :; do
     out="$(hc_json get "$address" --json)" || exit 1
-    state="$(printf '%s' "$out" | jq -r '.state // ""')"
-    [ "$state" != finished ] || fail "$name finished at start: $out"
+    [ "$(printf '%s' "$out" | jq -r '.state // ""')" != finished ] || fail "$name finished at start: $out"
     status="$(printf '%s' "$out" | jq -r '.status.state // ""')"
     if [ -n "$status" ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
     sleep "$poll_seconds"
@@ -286,11 +291,8 @@ open_under_core() {
   core_start
   core_await_status
   printf 'pane %s\nsession %s\nseq %s\n' "$address" "$name" "$seq"
-  case "$status" in
-    '') printf 'not-ready\nno status reported within %s s\n' "$status_wait_seconds" ;;
-    blocked) printf 'not-ready\n%s\n' "${notice:-blocked}" ;;
-    *) exit 0 ;;
-  esac
+  [ -n "$status" ] && [ "$status" != blocked ] && exit 0
+  printf 'not-ready\n%s\n' "${notice:-${status:-no status reported within $status_wait_seconds s}}"
   exit 4
 }
 

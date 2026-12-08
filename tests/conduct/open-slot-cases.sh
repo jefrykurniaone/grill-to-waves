@@ -40,8 +40,16 @@ os_conductor_entry() {
 os_fixture() {
   local labels
   labels="$(jq -cn --arg space "$OS_SPACE" --arg tab "$OS_TAB" '{"herdr.space": $space, "herdr.tab": $tab}')"
-  jq -n --argjson conductor "$(os_conductor_entry "$labels")" --argjson slots "$1" --argjson extra "$2" '{calls: ([$conductor,
-    {program: "hc", args: ["ls", "--json", "--label", "herdr.tab=tab-7"], stdout: {terminals: $slots, hidden_finished: 0, machines: []}}] + $extra)}' | fixture
+  jq -n --argjson conductor "$(os_conductor_entry "$labels")" --argjson terminals "$1" --argjson extra "$2" '
+    def listed: del(.labels, .gone, .custom) + {agent: "claude-code", cwd: "/work", status: "idle", turn: 1, where: "tab-7"};
+    def get_call:
+      if .gone then {program: "hc", args: ["get", .address, "--json"], exit: 3,
+        stderr: {error: {kind: "not_found", message: "no terminal \(.address)"}}}
+      else {program: "hc", args: ["get", .address, "--json"], stdout: del(.custom)} end;
+    {calls: ([$conductor,
+      {program: "hc", args: ["ls", "--json", "--label", "herdr.tab=tab-7"],
+       stdout: {terminals: ($terminals | map(listed)), hidden_finished: 0}}]
+      + $extra + ($terminals | map(select(.custom | not) | get_call)))}' | fixture
 }
 
 os_start_entries() {
@@ -78,13 +86,17 @@ os_case_name_clash() {
   os_open
   expect_code 0
   printf 'pane t6\nsession portal-2\nseq 0\n' | expect_out
-  printf 'hc get t1 --json\n%s\n%s\n%s\nhc get t6 --json\n' "$OS_LS_CALL" "$(os_run_call portal)" "$(os_run_call portal-2)" | expect_calls
+  printf 'hc get t1 --json\n%s\nhc get t3 --json\n%s\n%s\nhc get t6 --json\n' "$OS_LS_CALL" "$(os_run_call portal)" "$(os_run_call portal-2)" | expect_calls
 }
 
 os_three_slots() {
   jq -cn --argjson a "$(os_slot t3 alpha)" --argjson b "$(os_slot t4 beta)" --argjson c "$(os_slot t5 gamma)" \
-    --argjson shell '{"address": "t8", "name": "scratch", "state": "live", "labels": {"herdr.tab": "tab-7"}}' \
+    --argjson shell '{"address": "t8", "state": "live", "labels": {"herdr.tab": "tab-7"}}' \
     '[$a, $b, $shell, $c]'
+}
+
+os_slot_gets() {
+  printf 'hc get t3 --json\nhc get t4 --json\nhc get t8 --json\nhc get t5 --json\n'
 }
 
 os_case_three_refused() {
@@ -94,21 +106,22 @@ os_case_three_refused() {
   os_open
   expect_code 3
   printf 'refused: the tab already holds 3 slots\n' | expect_file "$CASE_DIR/stderr" stderr
-  printf 'hc get t1 --json\n%s\n' "$OS_LS_CALL" | expect_calls
+  printf 'hc get t1 --json\n%s\n%s\n' "$OS_LS_CALL" "$(os_slot_gets)" | expect_calls
 }
 
 os_case_replace() {
   local finishing
   under_core
   os_setup
-  finishing="$(jq -cn '{program: "hc", args: ["get", "t4", "--json"], replies: [{stdout: {address: "t4", state: "live"}}, {stdout: {address: "t4", state: "finished"}}]}')"
-  os_fixture "$(os_three_slots)" "$(jq -cn --argjson finishing "$finishing" --argjson start "$(os_start_entries portal t9 "$(os_terminal t9 '{"app": "claude-code", "state": "idle"}' 1)")" '
+  finishing="$(jq -cn --argjson slot "$(os_slot t4 beta)" '{program: "hc", args: ["get", "t4", "--json"], replies: [
+    {stdout: $slot}, {stdout: {address: "t4", state: "live"}}, {stdout: {address: "t4", state: "finished"}}]}')"
+  os_fixture "$(os_three_slots | jq -c 'map(if .address == "t4" then . + {custom: true} else . end)')" "$(jq -cn --argjson finishing "$finishing" --argjson start "$(os_start_entries portal t9 "$(os_terminal t9 '{"app": "claude-code", "state": "idle"}' 1)")" '
     [{program: "hc", args: ["kill", "t4"], stdout: {stopped: true}}, $finishing, {program: "hc", args: ["rm", "t4"], stdout: {removed: "t4"}}] + $start')"
-  os_open --replace beta
+  os_open --replace "$1"
   expect_code 0
   printf 'pane t9\nsession portal\nseq 1\n' | expect_out
-  printf 'hc get t1 --json\n%s\nhc kill t4\nhc get t4 --json\nhc get t4 --json\nhc rm t4\n%s\nhc get t9 --json\n' \
-    "$OS_LS_CALL" "$(os_run_call portal)" | expect_calls
+  printf 'hc get t1 --json\n%s\n%s\nhc kill t4\nhc get t4 --json\nhc get t4 --json\nhc rm t4\n%s\nhc get t9 --json\n' \
+    "$OS_LS_CALL" "$(os_slot_gets)" "$(os_run_call portal)" | expect_calls
 }
 
 os_case_replace_not_slot() {
@@ -118,7 +131,18 @@ os_case_replace_not_slot() {
   os_open --replace t8
   expect_code 3
   printf "refused: 't8' is not a conduct.slot terminal of this tab\n" | expect_file "$CASE_DIR/stderr" stderr
-  printf 'hc get t1 --json\n%s\n' "$OS_LS_CALL" | expect_calls
+  printf 'hc get t1 --json\n%s\n%s\n' "$OS_LS_CALL" "$(os_slot_gets)" | expect_calls
+}
+
+os_case_vanished() {
+  under_core
+  os_setup
+  os_fixture "$(jq -cn --argjson slot "$(os_slot t3 alpha)" '[$slot, {address: "t4", state: "live", gone: true}]')" \
+    "$(os_start_entries portal t5 "$(os_terminal t5 '{"app": "claude-code", "state": "idle"}' 0)")"
+  os_open
+  expect_code 0
+  printf 'pane t5\nsession portal\nseq 0\n' | expect_out
+  printf 'hc get t1 --json\n%s\nhc get t3 --json\nhc get t4 --json\n%s\nhc get t5 --json\n' "$OS_LS_CALL" "$(os_run_call portal)" | expect_calls
 }
 
 os_case_dialog() {
@@ -197,7 +221,9 @@ os_case_tui() {
 run_case "open-slot, herdr-core: a first slot is one background hc run with every option before the program" os_case_first_slot
 run_case "open-slot, herdr-core: a name clash gets the -2 suffix" os_case_name_clash
 run_case "open-slot, herdr-core: three slots in the tab are refused, counted by the conduct.slot label" os_case_three_refused
-run_case "open-slot, herdr-core: --replace kills the slot, waits for it to finish, removes it, then opens the new one" os_case_replace
+run_case "open-slot, herdr-core: --replace by name kills the slot, waits for it to finish, removes it, then opens the new one" os_case_replace beta
+run_case "open-slot, herdr-core: --replace by address does the same" os_case_replace t4
+run_case "open-slot, herdr-core: a terminal that vanished between hc ls and hc get is not a slot" os_case_vanished
 run_case "open-slot, herdr-core: --replace refuses a terminal that is not a slot" os_case_replace_not_slot
 run_case "open-slot, herdr-core: a dialog at start exits 4 with the reported kind and message" os_case_dialog
 run_case "open-slot, herdr-core: the first reported status is waited for, then the seq is read" os_case_status_later
