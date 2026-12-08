@@ -178,9 +178,9 @@ Invoke-Case 'open-slot, herdr-core: a conductor terminal without the space and t
     if ($stderr -notmatch 'carries no herdr.space and herdr.tab labels') { throw "stderr names no reason: $stderr" }
 }
 
-function Test-OsTui([bool]$Nested) {
+function Test-OsTui([bool]$IsNested) {
     Use-Tui
-    if ($Nested) { Use-Core 't9' }
+    if ($IsNested) { Use-Core 't9' }
     $env:HERDR_PANE_ID = 'p1'
     Initialize-OsRoot
     $root = $script:osRoot

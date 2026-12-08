@@ -7,7 +7,7 @@ Set-StrictMode -Version Latest
 $scriptsDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'skills/conduct/scripts'
 $stubScript = Join-Path $PSScriptRoot 'lib/stub-herdr.js'
 $shell = (Get-Process -Id $PID).Path
-$onWindows = ($PSVersionTable.PSVersion.Major -lt 6) -or $IsWindows
+$isWindowsHost = ($PSVersionTable.PSVersion.Major -lt 6) -or $IsWindows
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $scratchRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('g2w-conduct-' + [guid]::NewGuid().ToString('N'))
@@ -28,7 +28,7 @@ function New-StubDirectory {
     $dir = Join-Path $scratchRoot 'bin'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($program in $stubPrograms) {
-        if ($onWindows) {
+        if ($isWindowsHost) {
             $text = "@`"$($node.Source)`" `"$stubScript`" $program %*`r`n@exit /b %ERRORLEVEL%`r`n"
             [System.IO.File]::WriteAllText((Join-Path $dir "$program.cmd"), $text, $utf8NoBom)
             continue

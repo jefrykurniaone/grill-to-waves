@@ -46,7 +46,7 @@ param(
     [int]$Lines = 25
 )
 
-$onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
+$isCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 $hcNotFound = 3
 $reportedStates = @('working', 'blocked', 'idle', 'done')
 $settled = @('idle', 'done', 'blocked', 'unknown')
@@ -103,7 +103,7 @@ function ConvertTo-Target([string]$Text) {
 }
 
 function Test-Paused([string]$Name, [int]$Count) {
-    $screen = if ($onCore) {
+    $screen = if ($isCore) {
         & hc read $Name --lines $Count 2>&1 | ForEach-Object { "$_" }
     } else {
         & herdr agent read $Name --source recent-unwrapped --lines $Count 2>&1 | ForEach-Object { "$_" }
@@ -168,7 +168,7 @@ function Get-CoreSettle($Target, [int]$Count) {
 }
 
 function Get-AgentSettle($Target, [int]$Count) {
-    if ($onCore) { return Get-CoreSettle $Target $Count }
+    if ($isCore) { return Get-CoreSettle $Target $Count }
     $text = (& herdr agent get $Target.Ref 2>&1 | ForEach-Object { "$_" }) -join "`n"
     if ($LASTEXITCODE -ne 0) { return @{ Code = 1; Lines = @("gone $($Target.Ref)", $text) } }
     $state = ($text | ConvertFrom-Json).result.agent

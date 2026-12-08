@@ -54,7 +54,7 @@ param(
 )
 
 $outcomePattern = '^\s*orchestrate: (done|stopped|waiting on executors)'
-$onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
+$isCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 $hcNotFound = 3
 $coreToleranceMs = 5000
 $reportedStates = @('working', 'blocked', 'idle', 'done')
@@ -245,11 +245,11 @@ function Get-CoreTranscript($Terminal) {
 }
 
 function Read-Screen([string]$Agent, [int]$Count) {
-    if ($onCore) { return (& hc read $Agent --lines $Count 2>&1 | ForEach-Object { "$_" }) }
+    if ($isCore) { return (& hc read $Agent --lines $Count 2>&1 | ForEach-Object { "$_" }) }
     return (& herdr agent read $Agent --source recent-unwrapped --lines $Count 2>&1 | ForEach-Object { "$_" })
 }
 
-if ($onCore) {
+if ($isCore) {
     $text = (& hc get $Name --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
     $code = $LASTEXITCODE
     $terminal = ConvertFrom-CoreAnswer $text
