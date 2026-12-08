@@ -5,6 +5,27 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.3.0 — 2026-12-08
+
+A minor release: `orchestrate` and `conduct` run under the herdr app (herdr-core, driven with `hc`)
+as well as the herdr TUI, where nothing a session does changes. The entry dated 2026-12-08 in
+`CHANGELOG.md` has the detail.
+
+### After updating
+
+Run the installer again, so `skills/conduct/RUNTIMES.md` and the herdr-core branches of the
+`conduct` scripts are installed, then restart the session. Under the herdr app, `/conduct` refuses
+Codex, and a session target of `watch` needs `jq`.
+
+### Changed
+
+- **`orchestrate`:** a claim written in a herdr app pane names its core and its terminal, and the
+  guard, `+ check` and `/conduct` read it through `hc`; a live session that never reports its
+  status is asked about, never taken over.
+- **`conduct`:** one protocol for both runtimes, with `RUNTIMES.md` giving each act's command; the
+  session read, the slot opener and the watcher work under herdr-core, and its sends arrive
+  untagged so slash commands run as commands.
+
 ## 2026-12-08 — the skill set runs under the herdr app
 
 `/conduct` and the claims `/orchestrate` writes now work under the herdr app (herdr-core, driven
