@@ -107,10 +107,18 @@ map**, also carries what crosses them:
     question is the guard's one question*), or under `/conduct` the owner's removing it — its
     claim file and, where its map carries one, the map's claim line (`/conduct` Stage 2, *Occupied
     by a session outside the run order*), and until then it fails the second condition;
-  - a terminal nested inside a herdr pane that neither renames the terminal program nor sets a
+  - a terminal nested inside a herdr TUI pane that neither renames the terminal program nor sets a
     multiplexer's marker reads that pane as its own pane (`/orchestrate` Stage 1, *The own pane*),
     so its session's guard reads a live claim of the outer pane as one naming its own pane, and
     takes it over without asking;
+  - a terminal nested inside a herdr-core terminal that sets none of `TMUX`, `STY` or `ZELLIJ`
+    inherits `HC_TERMINAL_ID` and reads that terminal as its own pane (`/orchestrate` Stage 1, *The
+    own pane*), with the same consequence;
+  - a claim from a core whose state was wiped carries a fingerprint no session computes any more,
+    so it reads as another server's and costs a question, as above;
+  - a claim written under the other runtime, the herdr TUI's read under herdr-core or the reverse,
+    reads as another server's and costs a question, as above (`/orchestrate`'s CLAIMS.md, *A claim
+    written under the other runtime*);
   - in the window between a take-over's read of the claim file and its move, a fresh claim another
     session has just written can be moved aside; the take-over writes it back, and where it dies
     first, the claim is left in a move-aside file, which its holder's next guard or ownership check
@@ -132,7 +140,8 @@ map**, also carries what crosses them:
 
 The run order is the schedule, never the proof. Each repository's map still records its own
 cross-repository blocking edges on its tickets, so its orchestrator verifies them itself
-(`/orchestrate` Stage 1, *Cross-run gates*). `/conduct` executes the run order from one herdr pane.
+(`/orchestrate` Stage 1, *Cross-run gates*). `/conduct` executes the run order from one pane, a
+herdr TUI pane or a herdr-core terminal.
 
 ### Planning a paired run
 
