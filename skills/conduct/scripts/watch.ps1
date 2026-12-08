@@ -2,41 +2,37 @@
 .SYNOPSIS
 Wait until one of several targets settles, then print which one and how.
 
-.DESCRIPTION
-Read-only. The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one
-included), herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI
-otherwise. One process watches every target given, polling each of them:
-  <name>:<after-seq>        a herdr agent in flight. The seq is state_change_seq under the TUI and
-                            `turn` under herdr-core. It settles when the seq is above <after-seq>
-                            and the status is idle, done, blocked or unknown; under herdr-core, when
-                            `turn` is above it and the status read-session maps from `hc get <name>
-                            --json` is not working. When an idle or done session's last outcome line
-                            on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on
-                            executors`, that is a pause, not a settle: the watcher takes that number
-                            as the new baseline and keeps waiting.
-  <name>:<after-seq>:held   a held herdr agent: settles at any state change after <after-seq>,
-                            which is the user answering or resuming it in its pane. Under herdr-core
-                            it settles when `turn` or the status differs from its first poll's.
-  <folder>!<n>              review request <n> of the repository in <folder>, on GitLab or GitHub
-                            as its origin remote says: settles when it is merged or closed.
-  <folder>@<sha>            the pipeline of the full commit <sha> there: settles when it finishes.
+Read-only. Runtime: the herdr TUI inside a TUI pane (HERDR_ENV=1, nesting included), herdr-core (the
+herdr app) where HC_TERMINAL_ID is set outside one, else the TUI. One process polls them all:
+  <name>:<after-seq>: a herdr agent in flight; its seq is state_change_seq under the TUI, `turn`
+    under herdr-core. It settles when the seq is above <after-seq> and the status is idle, done,
+    blocked or unknown; under herdr-core, when `turn` is above it and the status read-session maps
+    from `hc get <name> --json` is not working, or, where its first poll read blocked, when a poll
+    at that same turn reads idle, done, unknown or no-agent (a dialog answered without a turn, never
+    a pause; from blocked to working it waits for the turn). An idle or done session whose last
+    outcome line on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on executors`
+    has paused, not settled: that number becomes the new baseline and it keeps waiting.
+  <name>:<after-seq>:held: a held herdr agent: settles at any state change after <after-seq>, the
+    user answering or resuming it in its pane; under herdr-core, when `turn` is above <after-seq>,
+    the first poll included, or else when `turn` or the status differs from its first poll's.
+    Neither form sees a herdr-core change made without a turn between the conductor's read and the
+    first poll, such as a dialog answered then: it waits for a later change or the timeout.
+  <folder>!<n>: review request <n> of the repository in <folder>, on GitLab or GitHub as its origin
+    remote says: settles when it is merged or closed.
+  <folder>@<sha>: the pipeline of the full commit <sha> there: settles when it finishes.
 
-On a settle it prints `settled <name> <status>` and herdr's JSON (`hc get`'s under herdr-core) for
-an agent, `settled <target> merged` and `commit <sha>` (the commit it left on its target branch) or
-`settled <target> closed` for a review request, and `settled <target> <status>` and `url <url>` for
-a pipeline, then exits 0. A change that happened before the watcher started is caught on the first
-poll. Exits 1 with `gone <name>` and herdr's error when an agent is gone, or `unreadable <target>`
-and the forge's error after three failed reads in a row; 2 on a malformed argument; and 3 with
-`timeout` when -TimeoutSeconds runs out (0 waits indefinitely). Under herdr-core an agent is gone
-only when `hc get` exits 3 with error kind not_found or answers state finished: any other failed
-`hc get` is no reading, neither a settle nor gone, and the next poll tries again until the timeout.
-Forge targets need gh or glab.
-
-herdr-core's native waiting is not used: `hc wait <t>` waits for one named terminal and returns when
-it stops working or exits, which is not this condition. It has no turn-above-seq test and no
-any-change test for a held target, cannot see the pause line, cannot watch forge targets beside
-sessions, and returns on its own timeout (180 s by default). The watcher polls `hc get` instead.
--IntervalSeconds and -TimeoutSeconds (60 and 3600) are what the tests shorten.
+A settle prints, then exits 0: `settled <name> <status>` and herdr's JSON (`hc get`'s under
+herdr-core) for an agent; `settled <target> merged` and `commit <sha>` (the commit left on its
+target branch), or `settled <target> closed`, for a review request; `settled <target> <status>` and
+`url <url>` for a pipeline. A change made before the start is caught on the first poll. Exits 1 with
+`gone <name>` and herdr's error for an agent gone, or `unreadable <target>` and the forge's error
+after three failed reads in a row; 2 on a malformed argument; 3 with `timeout` when -TimeoutSeconds
+runs out (0: no limit). Under herdr-core an agent is gone only when `hc get` exits 3 with kind
+not_found or answers state finished; any other failed `hc get` is no reading, never gone, and
+polling goes on until the timeout. Forge targets need gh or glab.
+`hc wait <t>` is not used: it waits for a terminal until it stops working or exits, with no
+turn-above-seq or held any-change test, no pause line, no forge targets and its own timeout (180 s
+default); this polls `hc get`. Tests shorten -IntervalSeconds and -TimeoutSeconds (60 and 3600).
 
 Runs under Windows PowerShell 5.1 and PowerShell 7.
 
@@ -54,6 +50,7 @@ $onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 $hcNotFound = 3
 $reportedStates = @('working', 'blocked', 'idle', 'done')
 $settled = @('idle', 'done', 'blocked', 'unknown')
+$answered = @('idle', 'done', 'unknown', 'no-agent')
 $outcome = 'orchestrate: (done|stopped|waiting on executors)'
 $pause = 'orchestrate: waiting on executors'
 $pipelineDone = @('success', 'failed', 'canceled', 'skipped', 'manual')
@@ -130,15 +127,24 @@ function Get-CoreStatus($Terminal) {
     return 'unknown'
 }
 
-function Test-CoreSettled($Target, [string]$Status, [long]$Turn, [int]$Count) {
-    if ($Target.Kind -eq 'held') {
-        $seen = "$Turn $Status"
-        if ($null -eq $Target.Seen) {
-            $Target.Seen = $seen
-            return $false
-        }
-        return ($Target.Seen -cne $seen)
+function Test-CoreChanged($Target, [string]$Status, [long]$Turn) {
+    if ($Turn -gt $Target.After) { return $true }
+    $seen = "$Turn $Status"
+    if ($null -eq $Target.Seen) {
+        $Target.Seen = $seen
+        return $false
     }
+    return ($Target.Seen -cne $seen)
+}
+
+function Test-CoreAnswered($Target, [string]$Status, [long]$Turn) {
+    if ($null -eq $Target.Seen) { $Target.Seen = "$Turn $Status" }
+    return ($Target.Seen -ceq "$Turn blocked" -and $answered -contains $Status)
+}
+
+function Test-CoreSettled($Target, [string]$Status, [long]$Turn, [int]$Count) {
+    if ($Target.Kind -eq 'held') { return (Test-CoreChanged $Target $Status $Turn) }
+    if (Test-CoreAnswered $Target $Status $Turn) { return $true }
     if ($Turn -le $Target.After -or $Status -eq 'working') { return $false }
     if (@('idle', 'done') -contains $Status -and (Test-Paused $Target.Ref $Count)) {
         $Target.After = $Turn

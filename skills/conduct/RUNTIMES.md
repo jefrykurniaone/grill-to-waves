@@ -30,7 +30,7 @@ stay in SKILL.md and this table names them only.
 | **Read the screen** | `herdr agent read <name> --source visible` | `hc read <name>`: the visible screen, and `--lines <n>` adds that much history |
 | **Read a session** | `read-session` (Stage 4, *Reading a session*) | the same call (*Reading under herdr-core*) |
 | **List sessions** (Stage 5) | `herdr agent list` | `hc ls` |
-| **Watch** | `watch` (Stage 3, *There is one watcher*): a session's seq is its `state_change_seq` | the same call: a session's seq is its `turn` |
+| **Watch** | `watch` (Stage 3, *There is one watcher*): a session's seq is its `state_change_seq` | the same call: a session's seq is its `turn`. A `<name>:<seq>` target whose first poll reads `blocked` also settles at the first poll that reads `idle`, `done`, `unknown` or `no-agent` at that turn, and a `:held` target settles at once where the turn is already above its seq (*Reading under herdr-core*). A change made without a turn between your read and the first poll is not seen, and the hour's timeout catches it |
 | **A dialog at start** | `agent_not_ready`, or `open-slot`'s exit 4 | `open-slot`'s exit 4, `not-ready` with the reported kind and message, or a session that reads `blocked` after its start |
 
 ## Starting a session under herdr-core
@@ -70,8 +70,11 @@ stay in SKILL.md and this table names them only.
   (2026-12-08). In PowerShell, the same removal for one send:
 
   ```powershell
-  & { $id = $env:HC_TERMINAL_ID, $env:HC_SCOPE; Remove-Item Env:HC_TERMINAL_ID, Env:HC_SCOPE -ErrorAction SilentlyContinue; try { hc send --if idle <name> '<text>' } finally { $env:HC_TERMINAL_ID, $env:HC_SCOPE = $id } }
+  & { $id = $env:HC_TERMINAL_ID, $env:HC_SCOPE; Remove-Item Env:HC_TERMINAL_ID, Env:HC_SCOPE -ErrorAction SilentlyContinue; try { hc send [--if idle] <name> '<text>' } finally { $env:HC_TERMINAL_ID, $env:HC_SCOPE = $id } }
   ```
+
+  `--if idle` goes with a send to a session that reads `idle` and is dropped for one that reads
+  `done`, as the table's *Prompt* row says.
 - **`hc send` refuses a blocked terminal without `--force`**: it exits 9, kind `blocked`, and types
   nothing. `--force` goes only with the user's verbatim text into a dialog that asks for text; never
   with a launch line, a command line, `/clear` or `/compact`, and never to pass a permission decision.
@@ -93,9 +96,18 @@ stay in SKILL.md and this table names them only.
   before and the terminal's own shell is back in the foreground; `unknown` for any other running
   terminal without a status, and wherever `hc get` fails other than `not_found`. A `blocked` status
   carries `status.kind`, `permission`, `question` or `auth`, and `status.msg`: they name the dialog.
-- **`turn` is the seq.** It rises each time the status leaves `working`. The session read prints it
-  as `seq`, a watcher's `<name>:<seq>` carries it, and that target settles once the turn is above the
-  seq and the status is not `working`.
+- **`turn` is the seq.** It rises each time the status leaves `working`, and a change that never
+  passes through `working` leaves it as it was: folder trust answered moves the status from
+  `blocked` to `idle` at the same turn (measured 2026-12-08). The session read prints it as `seq`,
+  a watcher's `<name>:<seq>` carries it, and that target settles once the turn is above the seq and
+  the status is not `working`. Where the watcher's first poll of it reads `blocked`, it also
+  settles at the first poll that reads `idle`, `done`, `unknown` or `no-agent` at that turn: the
+  dialog was answered without a turn. From `blocked` to `working` it waits, since the turn rises
+  when that turn ends. A `<name>:<seq>:held` target settles at once where the turn is already above
+  its seq, since a turn ended after your read, and otherwise when the turn or the status differs
+  from what its first poll read. A change made without a turn between your read and the watcher's
+  first poll, such as a dialog answered in those seconds, is not seen: such a target waits for the
+  hour to run out, and a `blocked` session is in flight, so Stage 4 reads it then.
 - **Gone** is only a terminal that does not exist (`hc get` exits 3, kind `not_found`) or has
   finished (`state` is `finished`).
 - **A `/clear`** moves the status from `done` to `idle` with the turn unchanged, and the cleared

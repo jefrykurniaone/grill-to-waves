@@ -1,40 +1,37 @@
 #!/usr/bin/env bash
 # Wait until one of several targets settles, then print which one and how.
 #
-# Read-only. The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one
-# included), herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI
-# otherwise. One process watches every target given, polling each of them:
-#   <name>:<after-seq>        a herdr agent in flight. The seq is state_change_seq under the TUI and
-#                             `turn` under herdr-core. It settles when the seq is above <after-seq>
-#                             and the status is idle, done, blocked or unknown; under herdr-core, when
-#                             `turn` is above it and the status read-session maps from `hc get <name>
-#                             --json` is not working. When an idle or done session's last outcome line
-#                             on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on
-#                             executors`, that is a pause, not a settle: the watcher takes that number
-#                             as the new baseline and keeps waiting.
-#   <name>:<after-seq>:held   a held herdr agent: settles at any state change after <after-seq>,
-#                             which is the user answering or resuming it in its pane. Under herdr-core
-#                             it settles when `turn` or the status differs from its first poll's.
-#   <folder>!<n>              review request <n> of the repository in <folder>, on GitLab or GitHub
-#                             as its origin remote says: settles when it is merged or closed.
-#   <folder>@<sha>            the pipeline of the full commit <sha> there: settles when it finishes.
+# Read-only. Runtime: the herdr TUI inside a TUI pane (HERDR_ENV=1, nesting included), herdr-core
+# (the herdr app) where HC_TERMINAL_ID is set outside one, else the TUI. One process polls them all:
+#   <name>:<after-seq>: a herdr agent in flight; its seq is state_change_seq under the TUI, `turn`
+#     under herdr-core. It settles when the seq is above <after-seq> and the status is idle, done,
+#     blocked or unknown; under herdr-core, when `turn` is above it and the status read-session maps
+#     from `hc get <name> --json` is not working, or, where its first poll read blocked, when a poll
+#     at that same turn reads idle, done, unknown or no-agent (a dialog answered without a turn,
+#     never a pause; from blocked to working it waits for the turn). An idle or done session whose
+#     last outcome line on screen (`herdr agent read`, or `hc read`) is `orchestrate: waiting on
+#     executors` has paused, not settled: that number becomes the new baseline and it keeps waiting.
+#   <name>:<after-seq>:held: a held herdr agent: settles at any state change after <after-seq>, the
+#     user answering or resuming it in its pane; under herdr-core, when `turn` is above <after-seq>,
+#     the first poll included, or else when `turn` or the status differs from its first poll's.
+#     Neither form sees a herdr-core change made without a turn between the conductor's read and the
+#     first poll, such as a dialog answered then: it waits for a later change or the timeout.
+#   <folder>!<n>: review request <n> of the repository in <folder>, on GitLab or GitHub as its
+#     origin remote says: settles when it is merged or closed.
+#   <folder>@<sha>: the pipeline of the full commit <sha> there: settles when it finishes.
 #
-# On a settle it prints `settled <name> <status>` and herdr's JSON (`hc get`'s under herdr-core) for
-# an agent, `settled <target> merged` and `commit <sha>` (the commit it left on its target branch) or
-# `settled <target> closed` for a review request, and `settled <target> <status>` and `url <url>` for
-# a pipeline, then exits 0. A change that happened before the watcher started is caught on the first
-# poll. Exits 1 with `gone <name>` and herdr's error when an agent is gone, or `unreadable <target>`
-# and the forge's error after three failed reads in a row; 2 on a malformed argument; and 3 with
-# `timeout` when the timeout runs out (0 waits indefinitely). Under herdr-core an agent is gone only
-# when `hc get` exits 3 with error kind not_found or answers state finished: any other failed `hc get`
-# is no reading, neither a settle nor gone, and the next poll tries again until the timeout. Forge
-# targets need jq, and gh or glab; agent targets under herdr-core need jq.
-#
-# herdr-core's native waiting is not used: `hc wait <t>` waits for one named terminal and returns when
-# it stops working or exits, which is not this condition. It has no turn-above-seq test and no
-# any-change test for a held target, cannot see the pause line, cannot watch forge targets beside
-# sessions, and returns on its own timeout (180 s by default). The watcher polls `hc get` instead.
-# `--interval` and `--timeout` (seconds; 60 and 3600) are what the tests shorten.
+# A settle prints, then exits 0: `settled <name> <status>` and herdr's JSON (`hc get`'s under
+# herdr-core) for an agent; `settled <target> merged` and `commit <sha>` (the commit left on its
+# target branch), or `settled <target> closed`, for a review request; `settled <target> <status>`
+# and `url <url>` for a pipeline. A change made before the start is caught on the first poll. Exits
+# 1 with `gone <name>` and herdr's error for an agent gone, or `unreadable <target>` and the forge's
+# error after three failed reads in a row; 2 on a malformed argument; 3 with `timeout` when the
+# timeout runs out (0: no limit). Under herdr-core an agent is gone only when `hc get` exits 3 with
+# kind not_found or answers state finished; any other failed `hc get` is no reading, never gone, and
+# polling goes on until the timeout. Forge targets need jq and gh or glab; herdr-core agents, jq.
+# `hc wait <t>` is not used: it waits for a terminal until it stops working or exits, with no
+# turn-above-seq or held any-change test, no pause line, no forge targets and its own timeout (180 s
+# default); this polls `hc get`. Tests shorten `--interval` and `--timeout` (60 and 3600 s).
 #
 #   ./scripts/watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <target> ...
 set -u
@@ -65,6 +62,7 @@ hosts=()
 paths=()
 failures=()
 held_seen=()
+first_reads=()
 
 is_number() {
   case "$1" in '' | *[!0-9]*) return 1 ;; esac
@@ -168,6 +166,7 @@ core_gone() {
 
 core_changed() {
   local seen="$3 $2"
+  [ "$3" -le "${afters[$1]}" ] || return 0
   [ -n "${held_seen[$1]:-}" ] || { held_seen[$1]="$seen"; return 1; }
   [ "${held_seen[$1]}" != "$seen" ]
 }
@@ -175,6 +174,8 @@ core_changed() {
 core_settled() {
   local i=$1 status=$2 turn=$3
   [ "${kinds[$i]}" = held ] && { core_changed "$i" "$status" "$turn"; return; }
+  [ -n "${first_reads[$i]:-}" ] || first_reads[i]="$turn $status"
+  [ "${first_reads[$i]}" = "$turn blocked" ] && [[ "$status" =~ ^(idle|done|unknown|no-agent)$ ]] && return 0
   [ "$turn" -gt "${afters[$i]}" ] && [ "$status" != working ] || return 1
   [ "$status" = idle ] || [ "$status" = done ] || return 0
   paused "${refs[$i]}" || return 0

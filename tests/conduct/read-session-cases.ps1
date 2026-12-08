@@ -86,13 +86,21 @@ Invoke-Case 'read-session, herdr-core: a finished terminal is gone' {
 Invoke-Case 'read-session, herdr-core: any other failed hc get reads as unknown, never gone' { Test-RsGetFails 1 'unavailable' }
 Invoke-Case 'read-session, herdr-core: exit 3 of another kind is not not_found, so unknown' { Test-RsGetFails 3 'machine_unknown' }
 
-Invoke-Case 'read-session, herdr-core: the one transcript of the folder, older and subagent files aside' {
+function Test-RsSingleTranscript {
     Use-Core
     Write-Transcript "$rsDir/s0.jsonl" ($rsCreated - 3600000) (Get-TurnLines ($rsCreated - 7200000) 'Old' 'orchestrate: stopped - old') | Out-Null
     $path = Write-Transcript "$rsDir/s1.jsonl" ($rsCreated + 120000) (Get-TurnLines ($rsCreated + 60000) 'Run the map' $rsMerged)
     Write-Transcript "$rsDir/s1/subagents/agent-a.jsonl" ($rsCreated + 300000) (Get-TurnLines ($rsCreated + 90000) 'Sub task' 'orchestrate: stopped - subagent') | Out-Null
     Set-RsFixture (New-RsSettled 4 ($rsCreated + 121000))
     Assert-RsTranscriptRead (Invoke-ConductScript 'read-session.ps1' @('t5')) 4 $path
+}
+
+Invoke-Case 'read-session, herdr-core: the one transcript of the folder, older and subagent files aside' { Test-RsSingleTranscript }
+
+Invoke-Case 'read-session, herdr-core: a drive-letter folder maps to its C-- project directory' {
+    $rsFolder = 'C:\work\repo-a'
+    $rsDir = 'C--work-repo-a'
+    Test-RsSingleTranscript
 }
 
 Invoke-Case 'read-session, herdr-core: a /clear and a turn after it is not ambiguous' {

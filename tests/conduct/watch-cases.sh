@@ -88,7 +88,7 @@ wc_case_held() {
   under_core
   changed="$(wc_terminal working 4)"
   wc_fixture "$(wc_replies "$(wc_terminal idle 4)" "$(wc_terminal idle 4)" "$changed")"
-  run_script watch.sh "${WC_FAST[@]}" t5:0:held
+  run_script watch.sh "${WC_FAST[@]}" t5:4:held
   expect_code 0
   printf 'settled t5 working\n%s\n' "$changed" | expect_out
   wc_expect_calls "$WC_GET" "$WC_GET" "$WC_GET"
@@ -99,10 +99,44 @@ wc_case_held_turn() {
   under_core
   changed="$(wc_terminal idle 5)"
   wc_fixture "$(wc_replies "$(wc_terminal idle 4)" "$changed")"
-  run_script watch.sh "${WC_FAST[@]}" t5:0:held
+  run_script watch.sh "${WC_FAST[@]}" t5:4:held
   expect_code 0
   printf 'settled t5 idle\n%s\n' "$changed" | expect_out
   wc_expect_calls "$WC_GET" "$WC_GET"
+}
+
+wc_case_held_turn_above() {
+  local settled
+  under_core
+  settled="$(wc_terminal idle 5)"
+  wc_fixture "$(wc_replies "$settled")"
+  run_script watch.sh "${WC_FAST[@]}" t5:4:held
+  expect_code 0
+  printf 'settled t5 idle\n%s\n' "$settled" | expect_out
+  wc_expect_calls "$WC_GET"
+}
+
+wc_case_blocked_answered() {
+  local answered
+  under_core
+  answered="$(wc_terminal idle 4)"
+  wc_fixture "$(wc_replies "$(wc_terminal blocked 4)" "$(wc_terminal blocked 4)" "$answered")"
+  run_script watch.sh "${WC_FAST[@]}" t5:4
+  expect_code 0
+  printf 'settled t5 idle\n%s\n' "$answered" | expect_out
+  wc_expect_calls "$WC_GET" "$WC_GET" "$WC_GET"
+}
+
+wc_case_blocked_to_working() {
+  local settled
+  under_core
+  settled="$(wc_terminal done 5)"
+  wc_fixture "$(wc_replies "$(wc_terminal blocked 4)" "$(wc_terminal working 4)" "$settled")" \
+    "$(wc_replies "$WC_SCREEN_DONE")"
+  run_script watch.sh "${WC_FAST[@]}" t5:4
+  expect_code 0
+  printf 'settled t5 done\n%s\n' "$settled" | expect_out
+  wc_expect_calls "$WC_GET" "$WC_GET" "$WC_GET" "$WC_READ"
 }
 
 wc_case_gone_missing() {
@@ -177,6 +211,10 @@ run_case "watch, herdr-core: a turn not above the seq does not settle" wc_case_t
 run_case "watch, herdr-core: a session that never settles times out with exit 3" wc_case_timeout
 run_case "watch, herdr-core: a held target settles on a status change, not on its first poll" wc_case_held
 run_case "watch, herdr-core: a held target settles on a turn change" wc_case_held_turn
+run_case "watch, herdr-core: a held target whose turn is already above its seq settles at once" wc_case_held_turn_above
+run_case "watch, herdr-core: a target first polled blocked settles when the dialog is answered without a turn" \
+  wc_case_blocked_answered
+run_case "watch, herdr-core: a target first polled blocked does not settle on working" wc_case_blocked_to_working
 run_case "watch, herdr-core: a terminal that does not exist is gone" wc_case_gone_missing
 run_case "watch, herdr-core: a finished terminal is gone" wc_case_gone_finished
 run_case "watch, herdr-core: a failed hc get is no reading, never gone, and polling goes on" wc_case_get_fails
