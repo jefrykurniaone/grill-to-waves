@@ -302,11 +302,12 @@ under. One rule reads it from the environment:
 The TUI wins because a TUI pane is always the innermost layer where the two are nested: a terminal
 that `hc` starts from a TUI pane inherits nothing of it, since herdr-core does not forward the
 caller's identity, and a TUI that runs inside an app terminal sets both markers, which the TUI
-check catches. *Under herdr*, in this skill and its references, means either runtime; *under the
-herdr TUI* and *under herdr-core* name one. *Inside a TUI pane* means `HERDR_ENV=1`: a terminal
-nested inside a TUI pane — tmux, screen, zellij or an editor's terminal — inherits the pane's
-`HERDR_ENV=1` and `HERDR_SOCKET_PATH` whatever this rule names its runtime, and inside a TUI pane
-the TUI's fingerprint and the TUI's pane read apply, never herdr-core's.
+check catches. *Under herdr*, in this skill and its references, means under either runtime or
+inside a TUI pane (below), and *outside herdr* means neither; *under the herdr TUI* and *under
+herdr-core* name one runtime. *Inside a TUI pane* means `HERDR_ENV=1`: a terminal nested inside a
+TUI pane — tmux, screen, zellij or an editor's terminal — inherits the pane's `HERDR_ENV=1` and
+`HERDR_SOCKET_PATH` whatever this rule names its runtime, and inside a TUI pane the TUI's
+fingerprint and the TUI's pane read apply, never herdr-core's.
 
 **The server fingerprint.** Inside a TUI pane, this session's server fingerprint is the first 8
 hexadecimal digits of the SHA-256 of the text `<host name>:<HERDR_SOCKET_PATH>`: the machine's host
@@ -337,17 +338,17 @@ and random, reset only when the core's state is wiped, so it names one core acro
 the TUI's reason: the map may be public. In bash:
 
 ```sh
-[ -n "$HC_TERMINAL_ID" ] && core="$(hc server status --json 2>/dev/null | sed -n 's/.*"core":[[:space:]]*{[^}]*"id":[[:space:]]*"\([^"]*\)".*/\1/p')" && [ -n "$core" ] && printf '%s' "hc:$core" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; } | cut -c1-8
+[ "$HERDR_ENV" != 1 ] && [ -n "$HC_TERMINAL_ID" ] && core="$(hc server status --json 2>/dev/null | sed -n 's/.*"core":[[:space:]]*{[^}]*"id":[[:space:]]*"\([^"]*\)".*/\1/p')" && [ -n "$core" ] && printf '%s' "hc:$core" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; } | cut -c1-8
 ```
 
 In PowerShell:
 
 ```powershell
-if ($env:HC_TERMINAL_ID) { try { $core = (hc server status --json 2>$null | ConvertFrom-Json).core.id } catch { $core = $null }; if ($core) { (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes("hc:$core")))).Hash.Substring(0, 8).ToLower() } }
+if ($env:HERDR_ENV -ne '1' -and $env:HC_TERMINAL_ID) { try { $core = (hc server status --json 2>$null | ConvertFrom-Json).core.id } catch { $core = $null }; if ($core) { (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes("hc:$core")))).Hash.Substring(0, 8).ToLower() } }
 ```
 
-Where `hc` cannot be reached, its output carries no core id, or no SHA-256 tool is at hand, either
-prints nothing, and this session has no fingerprint.
+Inside a TUI pane, where `hc` cannot be reached, where its output carries no core id, or where no
+SHA-256 tool is at hand, either prints nothing, and this session has no core fingerprint.
 
 **The own pane.** This session's own pane is the pane it runs in directly, on its own server: its
 server fingerprint with its pane id. Under the herdr TUI it is the herdr pane, its id
@@ -355,7 +356,8 @@ server fingerprint with its pane id. Under the herdr TUI it is the herdr pane, i
 (`HERDR_ENV=1`), it has a server fingerprint, `TERM_PROGRAM` is `herdr`, and none of `TMUX`, `STY`
 or `ZELLIJ` is set. Under herdr-core it is the herdr-core terminal, its id `HC_TERMINAL_ID`, the
 terminal's address, and the session has one only where all of these hold: it runs under herdr-core,
-it has a server fingerprint, the core's, and none of `TMUX`, `STY` or `ZELLIJ` is set. No check of
+it is not inside a TUI pane (`HERDR_ENV` is not `1`), it has a server fingerprint, the core's, and
+none of `TMUX`, `STY` or `ZELLIJ` is set. No check of
 the process ancestry and none of `TERM_PROGRAM` is made under herdr-core: there `TERM_PROGRAM` is
 the terminal's identity, which differs per platform. Otherwise the session has none, and is read
 as outside any pane: a terminal nested inside a herdr TUI pane — tmux, screen, zellij or an

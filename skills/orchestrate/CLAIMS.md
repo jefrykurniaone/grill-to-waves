@@ -10,8 +10,8 @@ is, and what the guard cannot see.
 this run* when its `run:` is this run's slug and its `map:` is this map's reference in the one
 form a claim writes it and every reader compares it: the map's reference as its tracker writes it
 (`#54`, or a key such as `ABC-12`), or the local map's path relative to the repository root with no
-leading `./` (`.scratch/<run-slug>/map.md`). Under herdr, under either of its runtimes
-([SKILL.md](SKILL.md) Stage 1, *The runtime*), the pane a claim names is read only where the
+leading `./` (`.scratch/<run-slug>/map.md`). Under herdr, under either runtime or inside a TUI
+pane ([SKILL.md](SKILL.md) Stage 1, *The runtime*), the pane a claim names is read only where the
 claim's server equals this session's server fingerprint ([SKILL.md](SKILL.md) Stage 1, *The
 working-copy claim*), since a pane id means something only on its own server: a herdr TUI server
 or a herdr-core core. It is read with the commands of the server that fingerprint names. Inside a
@@ -68,10 +68,12 @@ component, so a sibling folder whose name begins with the root's name never coun
 herdr-core every terminal on the core counts, as `hc ls` lists them, those without an app pane
 included; its cwd is where it runs now (`foreground.cwd` in `hc get <t> --json`) and where it was
 started (`cwd`), and either one at or under the root counts it. Each is read by *A pane read under
-herdr-core*, above. Under the herdr TUI, a pane moved to another herdr workspace gets a new id, so
-its old id reads as gone while its session lives, and where such a pane exists the guard asks
-instead. A herdr-core terminal keeps its address on its core for good, so that caveat does not
-apply under herdr-core.
+herdr-core*, above. Where such a pane exists — one in this working copy, other than this
+session's own, holding an agent `working`, `blocked`, or `idle` or `done` on the pause line — the
+claim's pane is not gone, and the guard asks instead, under either runtime. Under the herdr TUI the
+reason is that a pane moved to another herdr workspace gets a new id, so its old id reads as gone
+while its session lives. A herdr-core terminal keeps its address on its core for good, so only that
+reason does not arise under herdr-core, never the rule.
 
 **The question is the guard's one question**, widened: it is asked only where the guard asks about
 a claim, and then covers the claim and the open tickets' worktrees (SKILL.md Stage 1, *The single-session guard*), and names the claim's
@@ -113,7 +115,13 @@ terminal nested inside a herdr-core terminal that sets none of `TMUX`, `STY` or 
 inherits `HC_TERMINAL_ID`, so its session reads the outer terminal as its own pane; a claim from a
 core whose state was wiped, since its core id and so its fingerprint changed, which reads as
 another server's and asks; a claim written under the other runtime, which reads as another
-server's and asks; and
+server's and asks; under herdr-core, a live session that a terminal's state reads as holding no
+agent or gone: an agent backgrounded or suspended (Ctrl+Z) in a root shell, whose status clears; a
+silent program started with `exec` from a root shell that has reported, whose pid becomes the
+terminal's; and a detached process that outlives its terminal, since an exit does not sweep
+detached processes; and, in a PowerShell root or a nested shell, which do not clear a status on the
+shell's return, a status left stale by an earlier reporting agent, which the read judges by its
+`idle` or `done` row and the last outcome line; and
 the window between a take-over's read of the claim file and its move, in which a fresh claim
 another session has just written can be moved aside. The guard's restore, which comes before its
 judgment, adds a cost in liveness, never a second session: where a conversation whose release died

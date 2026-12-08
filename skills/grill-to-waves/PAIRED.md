@@ -119,6 +119,14 @@ map**, also carries what crosses them:
   - a claim written under the other runtime, the herdr TUI's read under herdr-core or the reverse,
     reads as another server's and costs a question, as above (`/orchestrate`'s CLAIMS.md, *A claim
     written under the other runtime*);
+  - under herdr-core, a live session that a terminal's state reads as holding no agent or gone,
+    which its session's guard takes over without asking: an agent backgrounded or suspended
+    (Ctrl+Z) in a root shell, whose status clears; a silent program started with `exec` from a root
+    shell that has reported, whose pid becomes the terminal's; a detached process that outlives its
+    terminal, since an exit does not sweep detached processes; and, in a PowerShell root or a
+    nested shell, a status left stale by an earlier reporting agent, which is judged by its `idle`
+    or `done` reading and the last outcome line (`/orchestrate`'s CLAIMS.md, *A pane read under
+    herdr-core*);
   - in the window between a take-over's read of the claim file and its move, a fresh claim another
     session has just written can be moved aside; the take-over writes it back, and where it dies
     first, the claim is left in a move-aside file, which its holder's next guard or ownership check
