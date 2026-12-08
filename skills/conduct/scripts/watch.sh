@@ -20,15 +20,15 @@
 #     origin remote says: settles when it is merged or closed.
 #   <folder>@<sha>: the pipeline of the full commit <sha> there: settles when it finishes.
 #
-# A settle prints, then exits 0: `settled <name> <status>` and herdr's JSON (`hc get`'s under
-# herdr-core) for an agent; `settled <target> merged` and `commit <sha>` (the commit left on its
-# target branch), or `settled <target> closed`, for a review request; `settled <target> <status>`
-# and `url <url>` for a pipeline. A change made before the start is caught on the first poll. Exits
-# 1 with `gone <name>` and herdr's error for an agent gone, or `unreadable <target>` and the forge's
-# error after three failed reads in a row; 2 on a malformed argument; 3 with `timeout` when the
-# timeout runs out (0: no limit). Under herdr-core an agent is gone only when `hc get` exits 3 with
-# kind not_found or answers state finished; any other failed `hc get` is no reading, never gone, and
-# polling goes on until the timeout. Forge targets need jq and gh or glab; herdr-core agents, jq.
+# A settle prints, then exits 0: `settled <name> <status>` and herdr's JSON (`hc get`'s under herdr-core)
+# for an agent; `settled <target> merged` and `commit <sha>` (the commit left on its target branch), or
+# `settled <target> closed`, for a review request; `settled <target> <status>` and `url <url>` for a
+# pipeline. A target whose settle condition already holds at the start settles on the first poll. Exits 1
+# with `gone <name>` and herdr's error for an agent gone, or `unreadable <target>` and the forge's error
+# after three failed reads in a row; 2 on a malformed argument; 3 with `timeout` when the timeout runs out
+# (0: no limit). Under herdr-core an agent is gone only when `hc get` exits 3 with kind not_found or answers
+# state finished; any other failed `hc get` is no reading, never gone, and polling goes on until the
+# timeout. Forge targets need jq and gh or glab; herdr-core agents, jq.
 # `hc wait <t>` is not used: it waits for a terminal until it stops working or exits, with no
 # turn-above-seq or held any-change test, no pause line, no forge targets and its own timeout (180 s
 # default); this polls `hc get`. Tests shorten `--interval` and `--timeout` (60 and 3600 s).
@@ -49,6 +49,7 @@ malformed() {
 runtime=tui
 if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ]; then runtime=core; fi
 hc_not_found=3
+answered_statuses='^(idle|done|unknown|no-agent)$'
 interval=60
 timeout=3600
 lines=25
@@ -175,7 +176,7 @@ core_settled() {
   local i=$1 status=$2 turn=$3
   [ "${kinds[$i]}" = held ] && { core_changed "$i" "$status" "$turn"; return; }
   [ -n "${first_reads[$i]:-}" ] || first_reads[i]="$turn $status"
-  [ "${first_reads[$i]}" = "$turn blocked" ] && [[ "$status" =~ ^(idle|done|unknown|no-agent)$ ]] && return 0
+  [ "${first_reads[$i]}" = "$turn blocked" ] && [[ "$status" =~ $answered_statuses ]] && return 0
   [ "$turn" -gt "${afters[$i]}" ] && [ "$status" != working ] || return 1
   [ "$status" = idle ] || [ "$status" = done ] || return 0
   paused "${refs[$i]}" || return 0

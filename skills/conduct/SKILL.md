@@ -125,7 +125,7 @@ Done when all of them hold.
    named or not, which you address by its terminal address — is the
    user's own session in that working copy: name it and ask whether to drive it, which clears its
    conversation before each launch (Stage 3), or wait, because a second session there is the
-   collision SESSIONS.md stops on. Under herdr-core, a terminal in that repository's root that
+   collision SESSIONS.md stops on. Under herdr-core, any other terminal in that repository's root that
    reads `unknown` and is not a shell at its prompt, such as an editor or a Codex session started
    by hand, is named to the user and asked about, as the user's own session is. Go-aheads, the
    owner's go-on past a parked launch (Stage 2) and relays from before a context clear are kept
@@ -133,8 +133,8 @@ Done when all of them hold.
 
    Then judge each repository's claim — its file, its line and every move-aside file judged as a
    claim (step 2) — by the table in `/orchestrate`'s CLAIMS.md and the rules under it (*A claim found*), as
-   that repository's next launch's guard would, with your own runtime's pane read,
-   read-only and with your own pane reads: the pane list above, the pane the claim names
+   that repository's next launch's guard would, read-only,
+   with your own runtime's pane reads: the pane list above, the pane the claim names
    (RUNTIMES.md, *Read a pane*: under herdr-core by CLAIMS.md, *A pane read under herdr-core*), and
    for `idle` or `done` its last outcome line (*Reading a session*, Stage 4). Read the pane a claim
    names only where the claim's server equals your own server fingerprint, computed as
@@ -427,7 +427,7 @@ bash <this skill's directory>/scripts/watch.sh <target> <target>
   when the pipeline finishes, with `url <url>`.
 
 It polls once a minute and exits when one target settles — at once when one already has, so a
-settle between your read and the watcher is never lost — printing `settled <target> <state>`. After
+settle between your read and the watcher is never lost (under herdr-core, a change made without a turn in those seconds is not seen: RUNTIMES.md, *Reading under herdr-core*) — printing `settled <target> <state>`. After
 an hour with no settle it exits 3, and it exits 1 when a session is gone or a forge stays
 unreadable. A parked launch's session is free and gets no watcher. A host without background
 commands runs the same check itself at a long interval.
@@ -439,7 +439,7 @@ covers them and every held session. Without `+ watch`, go to Stage 5.
 
 The watcher exited. `settled <target> <state>` names what to act on: a session by its state, read
 (*Reading a session*, below), a review request or a pipeline by its own bullet. On exit 3, the hour
-ran out: read every session in flight the same way, because a session whose turn ended without an
+ran out: read every session in flight or waiting on a dialog the same way, because a session whose turn ended without an
 outcome line can still show an old pause line.
 
 - **`working`**, a held target: the user answered or resumed it in its pane. It is in flight again.

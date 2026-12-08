@@ -24,12 +24,12 @@ herdr app) where HC_TERMINAL_ID is set outside one, else the TUI. One process po
 A settle prints, then exits 0: `settled <name> <status>` and herdr's JSON (`hc get`'s under
 herdr-core) for an agent; `settled <target> merged` and `commit <sha>` (the commit left on its
 target branch), or `settled <target> closed`, for a review request; `settled <target> <status>` and
-`url <url>` for a pipeline. A change made before the start is caught on the first poll. Exits 1 with
-`gone <name>` and herdr's error for an agent gone, or `unreadable <target>` and the forge's error
-after three failed reads in a row; 2 on a malformed argument; 3 with `timeout` when -TimeoutSeconds
-runs out (0: no limit). Under herdr-core an agent is gone only when `hc get` exits 3 with kind
-not_found or answers state finished; any other failed `hc get` is no reading, never gone, and
-polling goes on until the timeout. Forge targets need gh or glab.
+`url <url>` for a pipeline. A target whose settle condition already holds at the start settles on
+the first poll. Exits 1 with `gone <name>` and herdr's error for an agent gone, or `unreadable
+<target>` and the forge's error after three failed reads in a row; 2 on a malformed argument; 3 with
+`timeout` when -TimeoutSeconds runs out (0: no limit). Under herdr-core an agent is gone only when
+`hc get` exits 3 with kind not_found or answers state finished; any other failed `hc get` is no
+reading, never gone, and polling goes on until the timeout. Forge targets need gh or glab.
 `hc wait <t>` is not used: it waits for a terminal until it stops working or exits, with no
 turn-above-seq or held any-change test, no pause line, no forge targets and its own timeout (180 s
 default); this polls `hc get`. Tests shorten -IntervalSeconds and -TimeoutSeconds (60 and 3600).

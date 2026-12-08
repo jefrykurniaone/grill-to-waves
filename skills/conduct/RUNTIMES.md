@@ -30,7 +30,7 @@ stay in SKILL.md and this table names them only.
 | **Read the screen** | `herdr agent read <name> --source visible` | `hc read <name>`: the visible screen, and `--lines <n>` adds that much history |
 | **Read a session** | `read-session` (Stage 4, *Reading a session*) | the same call (*Reading under herdr-core*) |
 | **List sessions** (Stage 5) | `herdr agent list` | `hc ls` |
-| **Watch** | `watch` (Stage 3, *There is one watcher*): a session's seq is its `state_change_seq` | the same call: a session's seq is its `turn`. A `<name>:<seq>` target whose first poll reads `blocked` also settles at the first poll that reads `idle`, `done`, `unknown` or `no-agent` at that turn, and a `:held` target settles at once where the turn is already above its seq (*Reading under herdr-core*). A change made without a turn between your read and the first poll is not seen, and the hour's timeout catches it |
+| **Watch** | `watch` (Stage 3, *There is one watcher*): a session's seq is its `state_change_seq` | the same call: a session's seq is its `turn`. A `<name>:<seq>` target whose first poll reads `blocked` also settles at the first poll that reads `idle`, `done`, `unknown` or `no-agent` at that turn, and a `:held` target settles at once where the turn is already above its seq (*Reading under herdr-core*). A change made without a turn between your read and the first poll is not seen: such a target waits for a later change or the hour's timeout |
 | **A dialog at start** | `agent_not_ready`, or `open-slot`'s exit 4 | `open-slot`'s exit 4, `not-ready` with the reported kind and message, or a session that reads `blocked` after its start |
 
 ## Starting a session under herdr-core
@@ -106,8 +106,8 @@ stay in SKILL.md and this table names them only.
   when that turn ends. A `<name>:<seq>:held` target settles at once where the turn is already above
   its seq, since a turn ended after your read, and otherwise when the turn or the status differs
   from what its first poll read. A change made without a turn between your read and the watcher's
-  first poll, such as a dialog answered in those seconds, is not seen: such a target waits for the
-  hour to run out, and a `blocked` session is in flight, so Stage 4 reads it then.
+  first poll, such as a dialog answered in those seconds, is not seen: such a target waits for a later
+  change or the hour's timeout, and a `blocked` session is in flight, so Stage 4 reads it then.
 - **Gone** is only a terminal that does not exist (`hc get` exits 3, kind `not_found`) or has
   finished (`state` is `finished`).
 - **A `/clear`** moves the status from `done` to `idle` with the turn unchanged, and the cleared
