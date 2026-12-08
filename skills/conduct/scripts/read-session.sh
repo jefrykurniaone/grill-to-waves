@@ -1,19 +1,46 @@
 #!/usr/bin/env bash
-# Print what a conductor needs from one herdr agent session, in one call.
+# Print what a conductor needs from one agent session, in one call, under either herdr runtime.
 #
-# Read-only. It prints, one per line:
-#   status <agent_status>            from `herdr agent get`
-#   seq <state_change_seq>           the number a watcher starts from
-#   transcript <path>|none           the session's transcript, from herdr's agent_session: Claude Code's
-#                                    under ~/.claude/projects/, Codex's under ~/.codex/sessions/
+# Read-only. The runtime is the herdr TUI inside a TUI pane (HERDR_ENV=1, a terminal nested in one
+# included), herdr-core (the herdr app) where HC_TERMINAL_ID is set outside a TUI pane, and the TUI
+# otherwise. Under both it prints, one per line:
+#   status <state>                   the TUI: `herdr agent get`'s agent_status. herdr-core: from
+#                                    `hc get <name> --json`, its status as is for working, blocked,
+#                                    idle and done; error as done; no-agent where no status is
+#                                    reported now, one was before (reported: true) and the foreground
+#                                    pid is the terminal's pid (its shell is back); unknown otherwise,
+#                                    and wherever `hc get` fails other than not_found (seq 0)
+#   seq <n>                          the number a watcher starts from: state_change_seq, or turn
+#   transcript <path>|none           the session's transcript: the TUI's from herdr's agent_session,
+#                                    Claude Code's under ~/.claude/projects/, Codex's under
+#                                    ~/.codex/sessions/; herdr-core's by the rule below
 #   outcome <line>|none              the last message's last line where it is an /orchestrate outcome line
 #   user-turn-after yes|no|unknown   whether the user typed a prompt, or answered the question dialog,
 #                                    after the last message
 #   message                          then the last assistant message, verbatim, with any question
 #                                    dialog's questions and options
-# and, when the session is blocked or unknown, or has no transcript, `screen` and its last lines.
-# Exits 1 with `gone <name>` and herdr's error when the agent is gone, 2 on a malformed argument.
-# Requires jq.
+# and, when the session is blocked or unknown, or has no transcript, `screen` and its last lines:
+# `herdr agent read`, or `hc read <name> --lines <n>`. A screen is plain text, so Claude Code's prompt
+# suggestion, the dim ghost text on its empty input line, reads there as typed: the input line is
+# never evidence that the user typed anything.
+# Exits 1 with `gone <name>` and herdr's error when the agent is gone, or with herdr-core's answer
+# when the terminal does not exist (exit 3, kind not_found) or has finished; 2 on a malformed
+# argument. Requires jq.
+#
+# herdr-core's transcript is Claude Code's, read only where a status is reported. The folder is the
+# foreground's cwd, or the launch cwd without one. Its project directory is <config>/projects/<dir>,
+# <dir> being the folder with every character but A-Z, a-z and 0-9 turned to `-`: checked against
+# ~/.claude/projects on Linux on 2026-12-08 (/home/u/.claude is -home-u--claude). On Windows the
+# drive-letter path C:\Users\u\x is C--Users-u-x, the form anthropics/claude-code issue 85798 shows
+# (~/.claude/projects/C--Users-<user>-Prosculpt/<session-id>.jsonl). The files counted are its
+# top-level *.jsonl, never a subagent's in a subdirectory, modified at or after created_ms. The newest,
+# the one begun last by its first record's timestamp (its mtime without one), is the transcript
+# unless it is ambiguous, which prints none and the screen instead:
+#   - it began over 5 s after status_ms: another session began it after this one last changed state;
+#   - another counted file was modified more than 5 s after it began: two conversations ran at once,
+#     such as a second live session writing during this session's latest turn.
+# A /clear is never ambiguous: it moves the status, done to idle, as it begins the new file, and the
+# old file's last write lands within a second after the new file's first (0.1 s measured on Linux).
 #
 #   ./scripts/read-session.sh [--lines <n>] <name>
 set -u
@@ -106,21 +133,100 @@ transcript_of() {
   [ -d "$root" ] && find "$root" -name "*$value.jsonl" 2>/dev/null | head -n 1
 }
 
-if ! out="$(herdr agent get "$name" 2>&1)"; then
-  printf 'gone %s\n%s\n' "$name" "$out"
-  exit 1
+runtime=tui
+if [ "${HERDR_ENV:-}" != 1 ] && [ -n "${HC_TERMINAL_ID:-}" ]; then runtime=core; fi
+hc_not_found=3
+core_tolerance_ms=5000
+
+# shellcheck disable=SC2016
+core_status_filter='
+  def mapped:
+    (.status.state // null) as $state
+    | if $state == "working" or $state == "blocked" or $state == "idle" or $state == "done" then $state
+      elif $state == "error" then "done"
+      elif $state == null and .reported == true and .pid != null and .foreground.pid == .pid then "no-agent"
+      else "unknown" end;
+  ([mapped, (.turn // 0), (.created_ms // 0), (.status_ms // 0)] | @tsv), (.foreground.cwd // .cwd // "")'
+
+started_ms() {
+  local stamp
+  stamp="$(grep -m 1 -o '"timestamp": *"[^"]*"' "$1" | sed 's/.*"\([^"]*\)"$/\1/')"
+  if [ -n "$stamp" ] && date -u -d "$stamp" +%s%3N 2>/dev/null; then return; fi
+  awk -v mtime="$2" 'BEGIN { printf "%.0f\n", mtime * 1000 }'
+}
+
+core_transcript() {
+  local folder=$1 created=$2 changed=$3 dir counted mtime path
+  dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$folder" | LC_ALL=C sed 's/[^A-Za-z0-9]/-/g')"
+  if [ -z "$folder" ] || [ ! -d "$dir" ]; then return 0; fi
+  counted="$(find "$dir" -maxdepth 1 -type f -name '*.jsonl' -printf '%T@\t%p\n' \
+    | awk -F '\t' -v created="$created" '$1 * 1000 >= created')"
+  [ -n "$counted" ] || return 0
+  while IFS=$'\t' read -r mtime path; do
+    printf '%s\t%s\t%s\n' "$(started_ms "$path" "$mtime")" "$mtime" "$path"
+  done <<<"$counted" | LC_ALL=C sort -t $'\t' -k 1,1 -rn \
+    | awk -F '\t' -v changed="$changed" -v tolerance="$core_tolerance_ms" '
+      NR == 1 { begun = $1; newest = $3; if (begun > changed + tolerance) ambiguous = 1; next }
+      $2 * 1000 > begun + tolerance { ambiguous = 1 }
+      END { if (!ambiguous) print newest }'
+}
+
+core_answer() {
+  local code=$1 out=$2
+  if [ "$code" = 0 ]; then
+    printf '%s' "$out" | jq -r 'if type == "object" then .state // "?" else "?" end' 2>/dev/null || echo '?'
+    return
+  fi
+  [ "$code" = "$hc_not_found" ] && [ "$(printf '%s' "$out" | jq -r '.error.kind? // ""' 2>/dev/null)" = not_found ] && echo gone
+}
+
+read_core() {
+  local out code=0 answer folder created changed
+  out="$(hc get "$name" --json 2>&1)" || code=$?
+  answer="$(core_answer "$code" "$out")"
+  if [ "$answer" = gone ] || [ "$answer" = finished ]; then
+    printf 'gone %s\n%s\n' "$name" "$out"
+    exit 1
+  fi
+  kind=claude
+  transcript=
+  if [ "$answer" != live ]; then
+    status=unknown
+    seq="$(printf '%s' "$out" | jq -r '.turn? // 0' 2>/dev/null | head -n 1)"
+    seq="${seq:-0}"
+    return
+  fi
+  { IFS=$'\t' read -r status seq created changed && IFS= read -r folder; } < <(printf '%s' "$out" | jq -r "$core_status_filter")
+  case "$status" in unknown | no-agent) ;; *) transcript="$(core_transcript "$folder" "$created" "$changed")" ;; esac
+}
+
+read_screen() {
+  if [ "$runtime" = core ]; then
+    hc read "$name" --lines "$lines" 2>&1
+    return
+  fi
+  herdr agent read "$name" --source recent-unwrapped --lines "$lines" 2>&1
+}
+
+if [ "$runtime" = core ]; then
+  read_core
+else
+  if ! out="$(herdr agent get "$name" 2>&1)"; then
+    printf 'gone %s\n%s\n' "$name" "$out"
+    exit 1
+  fi
+  read -r status seq kind session value < <(printf '%s' "$out" | jq -r '.result.agent
+    | [.agent_status, .state_change_seq, (.agent // "claude"), (.agent_session.kind // "-"), (.agent_session.value // "")]
+    | @tsv')
+  transcript="$(transcript_of "$kind" "$session" "${value:-}")"
 fi
-read -r status seq kind session value < <(printf '%s' "$out" | jq -r '.result.agent
-  | [.agent_status, .state_change_seq, (.agent // "claude"), (.agent_session.kind // "-"), (.agent_session.value // "")]
-  | @tsv')
-transcript="$(transcript_of "$kind" "$session" "${value:-}")"
 
 printf 'status %s\nseq %s\ntranscript %s\n' "$status" "$seq" "${transcript:-none}"
 if [ -n "$transcript" ] && tac "$transcript" | jq -nr --arg kind "$kind" "$last_message_filter"; then
   case "$status" in blocked | unknown) ;; *) exit 0 ;; esac
-  screen="$(herdr agent read "$name" --source recent-unwrapped --lines "$lines" 2>&1)"
+  screen="$(read_screen)"
 else
-  screen="$(herdr agent read "$name" --source recent-unwrapped --lines "$lines" 2>&1)"
+  screen="$(read_screen)"
   outcome="$(printf '%s\n' "$screen" | grep -oE 'orchestrate: (done|stopped|waiting on executors).*' | tail -n 1)"
   printf 'outcome %s\nuser-turn-after unknown\n' "${outcome:-none}"
 fi

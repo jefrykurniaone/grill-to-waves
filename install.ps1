@@ -833,14 +833,14 @@ if ($mcpServers.Count -gt 0) {
 Write-Step 'Done.'
 if ($doClaude) {
     Write-Note 'Claude Code: restart the session, then run  /grill-to-waves , later  /orchestrate , and  /ship-it-to stg|prd  to promote'
-    Write-Note 'Claude Code: a run across several repositories is driven from one herdr pane with  /conduct'
+    Write-Note 'Claude Code: a run across several repositories is driven from herdr (the TUI or the app) with  /conduct'
     Write-Note 'Claude Code: end the day with  /daily-recap  for the team recap'
     Write-Note 'Claude Code: once a fix has moved, draft its ticket comment with  /jira-comment'
     Write-Note 'Claude Code: review a pull or merge request, or answer the review on your own, with  /review-request'
 }
 if ($doCodex) {
     Write-Note 'Codex CLI: restart Codex, then run  $grill-to-waves , later  $orchestrate , and  $ship-it-to stg|prd  to promote'
-    Write-Note 'Codex CLI: a run across several repositories is driven from one herdr pane with  $conduct'
+    Write-Note 'Codex CLI: a run across several repositories is driven from the herdr TUI with  $conduct'
     Write-Note 'Codex CLI: end the day with  $daily-recap  for the team recap'
     Write-Note 'Codex CLI: once a fix has moved, draft its ticket comment with  $jira-comment'
     Write-Note 'Codex CLI: review a pull or merge request, or answer the review on your own, with  $review-request'

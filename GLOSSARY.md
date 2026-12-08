@@ -92,8 +92,13 @@ The record that one orchestrating session is acting in a working copy, held whil
 flight. A session that dies leaves it behind, and only its pane or the user can say it is stale.
 _Avoid_: lock, session lock, marker
 
+**Runtime**:
+The herdr TUI or herdr-core, the herdr app's runtime, that a session runs under.
+_Avoid_: backend, mode
+
 **Own pane**:
-The herdr pane a session runs in directly, on the herdr server it runs under; a session in a
+The pane a session runs in directly, on the server it runs under: a pane is a herdr TUI pane or a
+herdr-core terminal, and a server is a herdr TUI server or a herdr-core core. A session in a
 terminal nested inside a pane has none.
 _Avoid_: current pane, focused pane
 

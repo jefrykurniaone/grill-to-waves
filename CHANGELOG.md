@@ -5,6 +5,62 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.3.0 — 2026-12-08
+
+A minor release: `orchestrate` and `conduct` run under the herdr app (herdr-core, driven with `hc`)
+as well as the herdr TUI, where nothing a session does changes. The entry dated 2026-12-08 in
+`CHANGELOG.md` has the detail.
+
+### After updating
+
+Run the installer again, so `skills/conduct/RUNTIMES.md` and the herdr-core branches of the
+`conduct` scripts are installed, then restart the session. Under the herdr app, `/conduct` refuses
+Codex, and a session target of `watch` needs `jq`.
+
+### Changed
+
+- **`orchestrate`:** a claim written in a herdr app pane names its core and its terminal, and the
+  guard, `+ check` and `/conduct` read it through `hc`; a live session that never reports its
+  status is asked about, never taken over.
+- **`conduct`:** one protocol for both runtimes, with `RUNTIMES.md` giving each act's command; the
+  session read, the slot opener and the watcher work under herdr-core, and its sends arrive
+  untagged so slash commands run as commands.
+
+## 2026-12-08 — the skill set runs under the herdr app
+
+`/conduct` and the claims `/orchestrate` writes now work under the herdr app (herdr-core, driven
+with `hc`) as well as the herdr TUI. Under the herdr TUI nothing a session does changes: every
+command, field and outcome is as before.
+
+### After updating
+
+Run the installer again, so `skills/conduct/RUNTIMES.md` and the herdr-core branches of the
+`conduct` scripts are installed, then restart the session. Nothing else to do. Under the herdr app,
+`/conduct` needs `jq` for a session target of `watch`, and refuses Codex.
+
+### Changed
+
+- **`orchestrate`:** Stage 1 picks the runtime: the herdr TUI inside a TUI pane (`HERDR_ENV=1`),
+  herdr-core where `HC_TERMINAL_ID` is set outside one, and neither runtime otherwise, outside
+  herdr. A claim's server and pane are the runtime's own (`hc:<core id>` and a terminal under
+  herdr-core); its fields are unchanged, and a claim written under the other runtime is read as
+  another server's. A pane read under herdr-core takes the status as the core reports it; a terminal
+  that holds no agent is told apart only by a reported status that is gone and a foreground process
+  that is the terminal's own, so a live session that never reports is asked about, never taken over.
+  Only a terminal the core no longer has, or one that finished, is gone; any other failed read is
+  unknown.
+- **`conduct`:** `RUNTIMES.md` is new: one table of every act the stages name with its herdr TUI
+  and herdr-core command, and the herdr-core facts behind them. Stages 0 to 5 name the runtime
+  where they differ. `scripts/read-session.*` reads a session under herdr-core, with the screen and
+  a transcript only where one is unambiguous. `scripts/open-slot.*` opens a conductor slot under
+  herdr-core: at most three beside the conductor, `--replace` refilling one, a slot that stops on a
+  question reported as not ready. `scripts/watch.*` waits for a session under herdr-core, with the
+  pause line read and waited through, a target first read `blocked` settling when its dialog is
+  answered without a turn, and a held target settling at once where a turn ended since its read.
+  Its sends under herdr-core go untagged, so a slash command such as `/orchestrate` or `/clear`
+  runs as a command and not as plain text. A new script contract test,
+  `tests/test-conduct-scripts.sh` and `.ps1`, runs in CI.
+
 ## v0.2.1 — 2026-12-07
 
 A patch release.

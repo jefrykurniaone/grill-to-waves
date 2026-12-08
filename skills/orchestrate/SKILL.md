@@ -249,7 +249,7 @@ copy. It is recorded twice, and the file is the authority and the only mutual ex
   host: claude | codex | <other>
   since: <UTC time of this take, ISO 8601>
   server: <server fingerprint>
-  pane: <HERDR_PANE_ID>
+  pane: <HERDR_PANE_ID | HC_TERMINAL_ID>
   ```
 
   The token, `codex-20261117T093000Z-3f9a1c2e` for one, names one take: every take and take-over
@@ -273,22 +273,46 @@ copy. It is recorded twice, and the file is the authority and the only mutual ex
   New-Item -ItemType File -ErrorAction Stop -Path (Join-Path (git rev-parse --path-format=absolute --git-common-dir) 'working-copy-claim') -Value "token: <token>`nrun: <run slug>`nmap: <map>`nhost: <host>`nsince: <time>`nserver: <server>`npane: <pane>`n"
   ```
 
-  Leave the `server:` and `pane:` fields out of either where this session has no own pane.
+  Leave the `server:` and `pane:` fields out of either where this session has no own pane. The
+  fields are the same under either runtime (*The runtime*, below): under the herdr TUI `server:`
+  carries the TUI server's fingerprint and `pane:` the herdr pane id, and under herdr-core `server:`
+  carries the core's fingerprint and `pane:` the terminal address, such as `t7`. No `runtime:` field
+  exists, because fingerprints of the two runtimes never coincide (*The server fingerprint*, below):
+  a pane is read only where the claim's server equals this session's fingerprint, so a claim
+  written under one runtime is never read as a pane of the other.
 - **The claim line**, on the map's execution progress beside its other live-state lines:
   `claimed: <token> since <time> · <host>[ · pane <server>/<pane id>]`, the pane named with its
-  server where the claim file names both. It carries no path and no machine name, because the map
-  may be public, and the server fingerprint is a hash for the same reason. A take, a take-over and a
-  release write it. Every other rewrite of the execution progress — the green point (*Merge the
+  server where the claim file names both, in the form `· pane <server>/<pane id>` under either
+  runtime: `· pane <fingerprint>/t7` under herdr-core. It carries no path and no machine name,
+  because the map may be public, and the server fingerprint is a hash for the same reason. A take,
+  a take-over and a release write it. Every other rewrite of the execution progress — the green point (*Merge the
   batch*, step 5) and *Record, close, tear down* among them — runs the ownership check (below) on
   the claim file first, and where it fails is a stop with nothing written. Where it passes, the
   rewrite writes this session's own `claimed:` line from its token and its claim's fields, never the
   line as re-read and never one restored from an earlier copy, so a line that a session taken over
   by mistake wrote back over the holder's is healed at the holder's next rewrite and never stops it.
 
-**The server fingerprint.** Under herdr, this session's server fingerprint is the first 8
+**The runtime** is the herdr TUI or herdr-core, the herdr app's runtime, that this session runs
+under. One rule reads it from the environment:
+
+- the herdr TUI where `HERDR_ENV=1` and `TERM_PROGRAM=herdr`;
+- otherwise herdr-core where `HC_TERMINAL_ID` is set;
+- otherwise neither.
+
+The TUI wins because a TUI pane is always the innermost layer where the two are nested: a terminal
+that `hc` starts from a TUI pane inherits nothing of it, since herdr-core does not forward the
+caller's identity, and a TUI that runs inside an app terminal sets both markers, which the TUI
+check catches. *Under herdr*, in this skill and its references, means under either runtime or
+inside a TUI pane (below), and *outside herdr* means neither; *under the herdr TUI* and *under
+herdr-core* name one runtime. *Inside a TUI pane* means `HERDR_ENV=1`: a terminal nested inside a
+TUI pane — tmux, screen, zellij or an editor's terminal — inherits the pane's `HERDR_ENV=1` and
+`HERDR_SOCKET_PATH` whatever this rule names its runtime, and inside a TUI pane the TUI's
+fingerprint and the TUI's pane read apply, never herdr-core's.
+
+**The server fingerprint.** Inside a TUI pane, this session's server fingerprint is the first 8
 hexadecimal digits of the SHA-256 of the text `<host name>:<HERDR_SOCKET_PATH>`: the machine's host
-name and the socket path herdr gives the session. Pane ids belong to one herdr server, and two
-machines can both have `w1:p1`; the socket path tells two herdr servers on one machine apart, the
+name and the socket path herdr gives the session. Pane ids belong to one herdr TUI server, and two
+machines can both have `w1:p1`; the socket path tells two herdr TUI servers on one machine apart, the
 host name tells two machines apart, and the hash keeps both off a map that may be public. In bash,
 with `sha256sum`, or `shasum -a 256` where that is the tool at hand:
 
@@ -305,14 +329,44 @@ if ($env:HERDR_SOCKET_PATH) { (Get-FileHash -Algorithm SHA256 -InputStream ([IO.
 Where `HERDR_SOCKET_PATH` is unset or empty, or no SHA-256 tool is at hand, either prints nothing,
 and this session has no fingerprint.
 
-**The own pane.** This session's own pane is the herdr pane it runs in directly, on its own herdr
-server: its server fingerprint with `HERDR_PANE_ID`. It has one only where all of these hold: it is
-under herdr (`HERDR_ENV=1`), it has a server fingerprint, `TERM_PROGRAM` is `herdr`, and none of
-`TMUX`, `STY` or `ZELLIJ` is set. Otherwise it has none, and is read as outside any pane: a terminal
-nested inside a herdr pane — tmux, screen, zellij or an editor's terminal — inherits that pane's
-`HERDR_PANE_ID`, and that pane is another session's, read like any other. A pane a claim names
-equals this session's own pane only where both its server and its pane equal this session's
-fingerprint and `HERDR_PANE_ID`.
+Under herdr-core, outside any TUI pane, this session's server is its core, and its server
+fingerprint is the first 8 hexadecimal digits of the SHA-256 of the text `hc:<core id>`, the core
+id being `core.id` from `hc server status --json`. herdr-core documents the core id as permanent
+and random, reset only when the core's state is wiped, so it names one core across restarts. The
+`hc:` prefix keeps a core's fingerprint apart from a TUI server's, which hashes
+`<host name>:<socket path>`, so fingerprints of the two runtimes never coincide. It is hashed for
+the TUI's reason: the map may be public. In bash:
+
+```sh
+[ "$HERDR_ENV" != 1 ] && [ -n "$HC_TERMINAL_ID" ] && core="$(hc server status --json 2>/dev/null | sed -n 's/.*"core":[[:space:]]*{[^}]*"id":[[:space:]]*"\([^"]*\)".*/\1/p')" && [ -n "$core" ] && printf '%s' "hc:$core" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; } | cut -c1-8
+```
+
+In PowerShell:
+
+```powershell
+if ($env:HERDR_ENV -ne '1' -and $env:HC_TERMINAL_ID) { try { $core = (hc server status --json 2>$null | ConvertFrom-Json).core.id } catch { $core = $null }; if ($core) { (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes("hc:$core")))).Hash.Substring(0, 8).ToLower() } }
+```
+
+Inside a TUI pane, where `hc` cannot be reached, where its output carries no core id, or where no
+SHA-256 tool is at hand, either prints nothing, and this session has no core fingerprint.
+
+**The own pane.** This session's own pane is the pane it runs in directly, on its own server: its
+server fingerprint with its pane id. Under the herdr TUI it is the herdr pane, its id
+`HERDR_PANE_ID`, and the session has one only where all of these hold: it is inside a TUI pane
+(`HERDR_ENV=1`), it has a server fingerprint, `TERM_PROGRAM` is `herdr`, and none of `TMUX`, `STY`
+or `ZELLIJ` is set. Under herdr-core it is the herdr-core terminal, its id `HC_TERMINAL_ID`, the
+terminal's address, and the session has one only where all of these hold: it runs under herdr-core,
+it is not inside a TUI pane (`HERDR_ENV` is not `1`), it has a server fingerprint, the core's, and
+none of `TMUX`, `STY` or `ZELLIJ` is set. No check of
+the process ancestry and none of `TERM_PROGRAM` is made under herdr-core: there `TERM_PROGRAM` is
+the terminal's identity, which differs per platform. Otherwise the session has none, and is read
+as outside any pane: a terminal nested inside a herdr TUI pane — tmux, screen, zellij or an
+editor's terminal — inherits that pane's `HERDR_PANE_ID`, and that pane is another session's, read
+like any other. A terminal nested inside a herdr-core terminal inherits its `HC_TERMINAL_ID` too,
+and only one that sets `TMUX`, `STY` or `ZELLIJ` is caught ([CLAIMS.md](CLAIMS.md) *Its residual
+risk*). A pane a claim names equals this session's own pane only where both its server and its pane
+equal this session's fingerprint and its pane id: `HERDR_PANE_ID` under the herdr TUI,
+`HC_TERMINAL_ID` under herdr-core.
 
 **Take** writes the file, then the line, before any other write. **A take-over** removes the stale
 file and creates it again exclusively, and removes the stale file only. It mints this session's new
@@ -435,7 +489,8 @@ no wave dispatchable until it is answered,
 a `dev database:` line as part of that state, with its answer or that it has none,
 each `hand-back:` line with its ticket, its count and its finding, and whether its branch has
 commits past the line's sha,
-what the guard found — this session's server fingerprint and own pane, or that it has none, the
+what the guard found — this session's runtime (*The runtime*: the herdr TUI, herdr-core or
+neither), its server fingerprint and its own pane, or that it has none, the
 claim file's fields, the claim line, every `working-copy-claim.<token>` file beside the claim file,
 judged as the guard judges a move-aside file, and the verdict the guard's table gives with the pane
 read behind it, or why the pane is unreadable, taking, renewing, restoring, releasing and taking

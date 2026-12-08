@@ -9,7 +9,7 @@ repositories, a reviewer for pull and merge requests, and two reporting skills.
 | `/grill-to-waves` | Plans: grills the idea, writes one spec per shippable slice, tickets each spec, orders the tickets into waves by what they write, publishes an execution map, then stops. |
 | `/orchestrate` | Executes the map: dispatches ticket executors as subagents, verifies their work itself, merges each wave under one gate, and closes with one review request to the base branch. |
 | `/ship-it-to stg\|prd` | Promotes what landed: reads the repository's promotion contract and branch protections, gates a pivot, names whose commits travel, opens the request. |
-| `/conduct` | Drives one run across several repositories from a [herdr](https://herdr.dev) pane: starts `/orchestrate` in each repository in run order and relays every decision to you. Starts any other skill's command you ask for in a pane of its own. |
+| `/conduct` | Drives one run across several repositories from [herdr](https://herdr.dev), the TUI or the app (herdr-core, `hc`): starts `/orchestrate` in each repository in run order and relays every decision to you. Starts any other skill's command you ask for in a pane of its own. |
 | `/review-request` | Reviews someone else's pull or merge request, or answers the review on your own: checks every claim against the code, fixes what a reviewer rightly asks, and drafts each comment or reply for you to post. |
 | `/daily-recap` | Drafts the end-of-day Done / Next / Blocker recap from the day's commits and agent sessions. |
 | `/jira-comment` | Drafts the Jira comment for a ticket whose fix has moved: state, cause and fix, retest steps, what was verified. |
@@ -51,7 +51,7 @@ It stops at a published map and prints the launch lines, to run in a **new** ses
 ```
 
 A run across several repositories has one map in each, the lead map carrying the run order, and is
-driven from one herdr pane opened in the folder that holds them:
+driven from herdr, the TUI or the app, with the conductor opened in the folder that holds them:
 
 ```
 /conduct <lead map> + check         # read-only: the order, each repository's pane, the next step
@@ -87,8 +87,9 @@ On Codex CLI each command starts with `$` instead of `/`.
   spent per ticket on high-consequence work (`skills/grill-to-waves/DEFAULTS.md`).
 - **[mattpocock/skills](https://github.com/mattpocock/skills)**: `grilling`, `domain-modeling` and
   `code-review`. The installer fetches them.
-- Optional: Playwright MCP for runtime walks, [herdr](https://herdr.dev) and its `herdr` skill
-  (`herdr --skill`) for `/conduct`, an Obsidian vault for `vault-scribe`.
+- Optional: Playwright MCP for runtime walks, herdr for `/conduct` (either runtime: the
+  [herdr](https://herdr.dev) TUI and its agent guide `herdr --skill`, or the herdr app, herdr-core, with
+  `hc --skill` and `herdr-app --skill`), an Obsidian vault for `vault-scribe`.
 
 A repository's own `CLAUDE.md` or `AGENTS.md` (its gate, its seams, its hard rules) overrides
 `DEFAULTS.md` where they differ.
@@ -99,7 +100,7 @@ A repository's own `CLAUDE.md` or `AGENTS.md` (its gate, its seams, its hard rul
 |---|---|
 | `skills/grill-to-waves/` | The seven-stage planning pipeline. `SESSIONS.md`: write surfaces, the collision rule, worktrees. `PAIRED.md`: runs across repositories. `TRACKERS.md`: GitHub, GitLab and local markdown. `DEFAULTS.md`: the model floor, the effort ladder, the Fable tier. |
 | `skills/orchestrate/` | Dispatch, verification, the merge gate and the close. `CLAIMS.md`, `BORROWING.md`, `HOSTS.md` and `LANDED.md` are read only on their branch. `scripts/diff-guard.*` flags new comments and files grown past a line cap. |
-| `skills/conduct/` | The conductor. `scripts/watch.*` waits for a session, review request or pipeline to settle, `read-session.*` reads a session in one call, `open-slot.*` opens a pane in the 2x2 grid. |
+| `skills/conduct/` | The conductor. `scripts/watch.*` waits for a session, review request or pipeline to settle, `read-session.*` reads a session in one call, `open-slot.*` opens a slot, in the TUI's 2x2 grid or where the app places it; each runs under both runtimes. |
 | `skills/review-request/` | Review and respond; `FORGE.md` holds the GitHub and GitLab commands it reads and posts with. |
 | `skills/ship-it-to/`, `skills/daily-recap/`, `skills/jira-comment/` | Promotion, the daily recap (`scripts/collect-evidence.*`), the ticket comment. |
 | `agents/` | Eight ticket executors, one per tier and effort, four read-only scouts, the clerk and `vault-scribe`. `agents/codex/*.toml` holds the same fourteen for Codex. |

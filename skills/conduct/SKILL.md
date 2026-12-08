@@ -1,6 +1,6 @@
 ---
 name: conduct
-description: Drive a paired run — one run slug across several repositories — from one herdr pane, starting /orchestrate in each repository's own pane in the lead map's run order, start any skill's command you ask for in a pane of its own, and hand every decision back to you.
+description: Drive a paired run — one run slug across several repositories — from one pane in herdr, the TUI or the app, starting /orchestrate in each repository's own pane in the lead map's run order, start any skill's command you ask for in a pane of its own, and hand every decision back to you.
 disable-model-invocation: true
 ---
 
@@ -8,8 +8,10 @@ disable-model-invocation: true
 
 You are the **conductor** of a paired run: one run slug delivered in several repositories, each with
 its own working copy, tracker, map and `/orchestrate` session
-([../grill-to-waves/PAIRED.md](../grill-to-waves/PAIRED.md)). You start those sessions in their
-herdr panes in the order the lead map's *Run order across repositories* gives. Without `+ watch` you
+([../grill-to-waves/PAIRED.md](../grill-to-waves/PAIRED.md)). You run in herdr, the herdr TUI or the
+herdr app, and start those sessions in their panes there, in the order the lead map's *Run order
+across repositories* gives; [RUNTIMES.md](RUNTIMES.md) gives each command under either. Without
+`+ watch` you
 launch what is ready, report, and stop; under `+ watch` you also sleep until a session settles and
 start what that releases. Each orchestrator owns its own run: dispatch, verification, merges, its map
 and its close. You own the schedule only: any other work the user asks for goes to a session of its
@@ -33,8 +35,9 @@ stays the user's: you **relay**, verbatim, and leave unanswered what you were no
 
 **The numbers are sized for one laptop**: two sessions in flight, five executors in each, no
 background process unless you ask for one. Each executor runs the gate in its own worktree, so the
-peak is ten test and build runs at once. **The layout is one tab** of at most four panes: you
-top-left, and up to three slots that fill a 2x2 grid around you (Stage 3, *The slots*).
+peak is ten test and build runs at once. **The layout is one tab**: you and up to three slots, in a
+2x2 grid with you top-left under the herdr TUI, and in the split the app chooses under herdr-core
+(Stage 3, *The slots*).
 
 The lead map is a path, or a tracker reference prefixed by its repository's folder (`portal#12`):
 your working directory is no repository, so a bare `#12` resolves nowhere. Without one there is no
@@ -43,15 +46,25 @@ started publishes one (*Commands*).
 
 ## Stage 0 — Preconditions
 
-1. `HERDR_ENV` is `1`. Otherwise say that `/conduct` runs only inside herdr, and stop.
-2. Call the Skill tool for `herdr`: its CLI and safety rules govern every herdr command below. Where
-   that skill is not installed, run `herdr --skill` and read its output instead.
+1. **The runtime**, by the rule `/orchestrate` Stage 1, *The runtime*, states: the herdr TUI inside
+   a TUI pane (`HERDR_ENV` is `1`), whatever else the rule names; otherwise herdr-core where
+   `HC_TERMINAL_ID` is set, which means you run inside a herdr-core terminal, a herdr app pane.
+   Either one proceeds. Under neither, say that `/conduct` runs only inside herdr, the herdr TUI or
+   the herdr app, and stop. Every command below is that runtime's, as [RUNTIMES.md](RUNTIMES.md)
+   gives it, and you drive only sessions of that runtime.
+2. Read your runtime's guide (RUNTIMES.md, *Read the guide*): the `herdr` skill under the herdr
+   TUI, and under herdr-core `hc --skill`, with `herdr-app --skill` for the layout commands, in its
+   place. Its CLI and safety rules govern every command of that runtime below.
 3. Your working directory is the folder that holds the run's repositories, outside every one of them:
    `git rev-parse --show-toplevel` names none of them (it fails there, or names a parent repository
    that keeps them as untracked clones). Inside one of them you would be a second agent session in
    its working copy: say so and stop.
 4. Under `+ bypass` or `+ effort`, you run on Claude Code. On any other host, say that they are
    Claude Code only, and stop.
+5. Under herdr-core, you run on Claude Code and start Claude Code sessions only. Where you run on
+   Codex, say that `/conduct` starts no Codex session under herdr-core, because a session that
+   reports no status reads as `unknown`, and stop. Refuse a request for a Codex session
+   (`--kind codex`) with the same reason.
 
 Done when all of them hold.
 
@@ -88,14 +101,18 @@ Done when all of them hold.
    passes through that name for an instant, so only one that a second read still finds is
    evidence. One that a second read still finds and that holds a claim of this run is judged as a
    claim, beside the claim file and the claim line (step 4); any other is a leftover.
-3. **Panes**: `herdr pane list` in every workspace. A repository's pane is the one whose cwd is that
-   repository's root; where there are several, ask which. A repository without a pane gets a slot in
+3. **Panes**: every pane, listed (RUNTIMES.md, *List panes*). A repository's pane is the one whose
+   folder is that repository's root; where there are several, ask which. Under herdr-core it is a
+   terminal shown in the app, one carrying a `herdr.space` label, and one holding only a shell — its
+   read `no-agent`, or a shell at its prompt on its screen — is ignored: you never start a session
+   inside an existing herdr-core terminal, so that repository has no pane. A repository without a
+   pane gets a slot in
    your own tab when its launch is ready (Stage 3, *The slots*), and this stage creates none. Under
    `+ tabs`, put every repository without a pane into one question instead, and create a tab only
-   for those the user agrees to: `herdr tab create --cwd <root> --label <folder> --no-focus`, in
-   your own workspace.
+   for those the user agrees to, labelled with its folder (*Create a tab*). Under herdr-core a tab
+   comes with its session, so it is created at that repository's launch (Stage 3).
 4. **Each repository's session**, the agent in its pane under the name Stage 3 gives it:
-   - none, or a shell at its prompt: no session yet;
+   - none, or a shell at its prompt (`no-agent` under herdr-core): no session yet;
    - `working` or `blocked`: in flight;
    - `idle` or `done`: read it (*Reading a session*, Stage 4). The pause line means in flight, and
      `orchestrate: done` free where its launch has landed. `orchestrate: stopped`, or `orchestrate:
@@ -104,19 +121,25 @@ Done when all of them hold.
      `/orchestrate` is free; any other ending is held.
 
    Tell the user about every one that is `blocked` or held. This stage arms no watcher. An agent
-   under any other name is the
+   under any other name — under herdr-core, any other terminal of that repository running an agent,
+   named or not, which you address by its terminal address — is the
    user's own session in that working copy: name it and ask whether to drive it, which clears its
    conversation before each launch (Stage 3), or wait, because a second session there is the
-   collision SESSIONS.md stops on. Go-aheads, the owner's go-on past a parked launch (Stage 2) and
-   relays from before a context clear are kept nowhere: ask for them again.
+   collision SESSIONS.md stops on. Under herdr-core, any other terminal in that repository's root that
+   reads `unknown` and is not a shell at its prompt, such as an editor or a Codex session started
+   by hand, is named to the user and asked about, as the user's own session is. Go-aheads, the
+   owner's go-on past a parked launch (Stage 2) and relays from before a context clear are kept
+   nowhere: ask for them again.
 
    Then judge each repository's claim — its file, its line and every move-aside file judged as a
    claim (step 2) — by the table in `/orchestrate`'s CLAIMS.md and the rules under it (*A claim found*), as
-   that repository's next launch's guard would, read-only and with your own pane reads: the pane
-   list above, `herdr agent get <pane>` for the pane the claim names, and for `idle` or `done` its
-   last outcome line (*Reading a session*, Stage 4). Read the pane a claim names only where the
-   claim's server equals your own server fingerprint, computed as `/orchestrate` Stage 1, *The
-   server fingerprint*, computes a session's: a claim whose server differs, a claim naming a pane
+   that repository's next launch's guard would, read-only,
+   with your own runtime's pane reads: the pane list above, the pane the claim names
+   (RUNTIMES.md, *Read a pane*: under herdr-core by CLAIMS.md, *A pane read under herdr-core*), and
+   for `idle` or `done` its last outcome line (*Reading a session*, Stage 4). Read the pane a claim
+   names only where the claim's server equals your own server fingerprint, computed as
+   `/orchestrate` Stage 1, *The server fingerprint*, computes a session's, a core one under
+   herdr-core: a claim whose server differs, a claim naming a pane
    without a server, and every claim where you have no fingerprint are judged in the table's *pane
    unreadable* column. Each of the file, the line and every such move-aside file is judged, and the
    strictest verdict holds: a stop over a question, a question over a take-over (*A move-aside
@@ -131,12 +154,14 @@ Done when all of them hold.
    the *gone* rule sets aside the guard's own pane, set aside the panes of your launches in flight
    or held in that repository, and count every other pane whose cwd is that repository's root or
    any path under it, compared whole path component by whole path component as that rule compares
-   it. Each verdict is a take-over, a stop or a question, and Stage 2 says what it does to the
+   it: under herdr-core every terminal on the core, by either folder that rule reads. Each verdict
+   is a take-over, a stop or a question, and Stage 2 says what it does to the
    launches. You take, release, renew, take over and remove no claim: it is its session's, or the
    owner's.
 
 Done when every repository in the run order has a pane, waits for a slot, or was declined a tab by
-the user; has a session state and its claim judged; every ticket the order names has a state read
+the user, or under herdr-core waits for the tab the user agreed to; has a session state and its
+claim judged; every ticket the order names has a state read
 from its tracker; and every lender has the reads its borrow check needs.
 
 **`+ check`** prints exactly that — every launch with its state (Stage 2) and its borrows, each
@@ -258,8 +283,9 @@ run order while a claim read there (Stage 1) is one the table would stop or ask 
 claim of a launch you have in flight or held in that repository; a move-aside file judged as a
 claim (Stage 1) is a claim here and below. A claim is such a launch's own where it is of this run
 and names the server and pane of the session that runs that launch: your own server fingerprint
-(Stage 1), since every session you start runs on your own herdr server, and the pane that session
-runs in. The user's own session (Stage 1) holding a claim is outside the run order, as is a session
+(Stage 1), a core one under herdr-core, since every session you start runs on your own server, and
+the pane that session runs in, under herdr-core its terminal address. The user's own session
+(Stage 1) holding a claim is outside the run order, as is a session
 started by hand in another pane or outside herdr, a claim without a pane, a claim of another
 server or naming a pane without a server, another run's claim and an unreadable one.
 Every launch that occupies that repository — its own repository's next launch and every launch that
@@ -295,10 +321,14 @@ both see that number.
 ## Stage 3 — Launch
 
 **The slots.** A repository without a pane runs in a slot: a pane of your own tab labelled
-`conduct:<folder>`, created only when a ready launch needs it. There are at most three, in one grid:
+`conduct:<folder>` under the herdr TUI, a terminal labelled `conduct.slot=<folder>` in your own tab
+under herdr-core (RUNTIMES.md, *Find your slots*), created only when a ready launch needs it. There
+are at most three. Under the herdr TUI they make one grid:
 the first beside you at half the width, the second under it so you keep the left column full
-height, and the third under you, making a 2x2 with you top-left. Open every slot with this skill's
-script, by its full path; it picks the split for that grid, labels the pane at once (the label is
+height, and the third under you, making a 2x2 with you top-left. Under herdr-core the app chooses
+the split. Open every slot with this skill's
+script, by its full path; it places the slot (under the herdr TUI it picks the split for that
+grid), labels it at once (the label is
 how you recognise your slots after a compact or a clear) and starts the session (step 1):
 
 ```powershell
@@ -309,15 +339,20 @@ powershell -NoProfile -File <this skill's directory>/scripts/open-slot.ps1 <fold
 bash <this skill's directory>/scripts/open-slot.sh [--kind codex] [--replace <pane>] <folder> <root> [-- <args>]
 ```
 
-It prints `pane <id>`, `session <name>` and `seq <n>`. Exit 4 adds `not-ready`: the session waits on
-a startup dialog (step 1). Exit 3 is a refusal: the tab already holds four panes, or is under 120
-columns wide, where this run uses tabs and you say so.
+It prints `pane <id>`, `session <name>` and `seq <n>`, the pane a terminal address under
+herdr-core. Exit 4 adds `not-ready`, with the reported kind and message under herdr-core: the
+session waits on a startup dialog (step 1). Exit 3 is a refusal. Under the herdr TUI the tab already
+holds four panes, or is under 120 columns wide, where this run uses tabs and you say so. Under
+herdr-core three slots already hold your tab, or `--replace` named a terminal that is no slot:
+count your slots again. Under herdr-core, exit 2 also means your terminal has no place in the app
+(RUNTIMES.md, *Your own place*), so no slot or tab can be placed: say so.
 
 **Three slots hold any number of repositories.** Every launch starts a fresh conversation (step 2),
 so a free session has nothing left to keep. When a ready launch has no slot and all three exist,
-replace a slot whose session is free with `--replace <that pane>`: the script closes it, which asks
-nothing and ends that session at once, and opens the new slot in the same place in the grid. A slot
-is free only when it carries the `conduct:` label and its session is free, as a parked launch's is
+replace a slot whose session is free with `--replace <that pane>`: the script ends it (RUNTIMES.md,
+*End a slot*), which asks nothing and ends that session at once, and opens the new slot, in the same
+place in the grid under the herdr TUI. A slot
+is free only when it carries your slot label and its session is free, as a parked launch's is
 (Stage 2); a held or blocked session is waiting on the user. With all three slots in flight or held,
 the launch waits.
 
@@ -325,32 +360,40 @@ A repository that already has a pane keeps it and takes no slot. Under `+ sessio
 the sessions beyond the three slots each get a tab as `+ tabs` gives every repository.
 
 For each ready launch, in step order, while fewer sessions are in flight than the limit, give its
-repository a pane and then:
+repository a pane (under herdr-core, a tab's pane comes with its session, step 1) and then:
 
 1. **The session.** Its name is the repository folder lower-cased, every character outside `a-z`,
    `0-9`, `_` and `-` replaced by `-`, prefixed `r-` when it does not start with a letter, cut to 32
    characters, and suffixed `-2` on a clash. A slot's session is the one `open-slot` started; in a
-   repository's own pane without one, start it: `herdr agent start <name> --kind <host> --pane
-   <pane>`, where `<host>` is the agent CLI you run on (`claude`, or `codex`). Pass no agent
+   repository's own pane without one, or a tab's, start it (RUNTIMES.md, *Start a session*), where
+   `<host>` is the agent CLI you run on (`claude`, or `codex` under the herdr TUI only, Stage 0).
+   Under herdr-core that is always a new tab, labelled into your space, since you never start a
+   session inside an existing terminal (Stage 1). Pass no agent
    arguments, so the user's own settings choose the model and the permissions, except two: under
    `+ bypass`, `--dangerously-skip-permissions`, and under `+ effort <level>`, `--effort <level>`,
-   after `--` (`-AgentArgs` for `open-slot.ps1`). Claude Code takes both only at launch, so a
+   after `--` (`-AgentArgs` for `open-slot.ps1`, after the program in a herdr-core start). Claude
+   Code takes both only at launch, so a
    session that was already running keeps its own: name each such session in your first report.
-   `agent_not_ready`, or `open-slot`'s exit 4, is a dialog on that pane. **Folder trust** you answer
-   yourself, since the user asked for a session in that repository: read the screen
-   (`herdr agent read <name> --source visible`), and when it asks whether to trust exactly the root
-   you started the session in, choose its yes option with `herdr agent send-keys`, then read again
+   A dialog at start (RUNTIMES.md, *A dialog at start*: `open-slot`'s exit 4 under either) is a
+   dialog on that pane. **Folder trust** you answer
+   yourself, since the user asked for a session in that repository; under herdr-core it reports
+   `blocked` with kind `permission` (RUNTIMES.md, *Folder trust under herdr-core*). Read the screen
+   (*Read the screen*), and when it asks whether to trust exactly the root
+   you started the session in, choose its yes option with keys (*Send keys*), then read again
    until the session is idle. Any other dialog, such as a sign-in or bypass mode's first-use
-   warning, or a trust question for another folder, is the user's: name the pane and go on with the
+   warning, or a trust question for another folder, is the user's: name the pane, with its reported
+   kind and message under herdr-core, and go on with the
    other launches. Its launch line goes out once the dialog is answered and the launch is still
    ready (Stage 4).
 2. **The clear.** One launch, one conversation: unless you started the session for this launch, send
-   `herdr agent prompt <name> '/clear'` first, so no earlier wave's context rides into this one.
+   it `/clear` first (RUNTIMES.md, *Prompt*), so no earlier wave's context rides into this one.
    Claude Code and Codex both start a fresh conversation in the same process: the session keeps its
-   name, its pane and the permission mode it started with, and herdr records no state change. Its
+   name, its pane and the permission mode it started with. The herdr TUI records no state change;
+   herdr-core moves its status from `done` to `idle`, its turn unchanged. Its
    launch is ready, so the session is free and nothing anyone still has to answer is lost. Go on
-   once `herdr agent read <name> --source visible` shows the cleared screen.
-3. **The prompt**: `herdr agent prompt <name> '<launch line>'`, in single quotes so no shell expands
+   once a screen read (*Read the screen*) shows the cleared screen, and under herdr-core once the
+   session also reads `idle`.
+3. **The prompt**: the launch line (RUNTIMES.md, *Prompt*), in single quotes so no shell expands
    it, with any `'` inside escaped the way your shell does. Read the session (*Reading a session*,
    Stage 4) before you send anything to it: its `seq` is what a watcher starts from.
 
@@ -372,7 +415,8 @@ powershell -NoProfile -File <this skill's directory>/scripts/watch.ps1 -Targets 
 bash <this skill's directory>/scripts/watch.sh <target> <target>
 ```
 
-- `<name>:<seq>`, a session in flight or waiting on a dialog, from the `seq` you last read for it.
+- `<name>:<seq>`, a session in flight or waiting on a dialog, from the `seq` you last read for it,
+  its `turn` under herdr-core (RUNTIMES.md, *Watch*).
   It waits through a pause by itself: a session whose last outcome line is `orchestrate: waiting on
   executors` has only handed its turn to its executors.
 - `<name>:<seq>:held`, a held session: it settles on any change, which is the user answering or
@@ -383,7 +427,7 @@ bash <this skill's directory>/scripts/watch.sh <target> <target>
   when the pipeline finishes, with `url <url>`.
 
 It polls once a minute and exits when one target settles — at once when one already has, so a
-settle between your read and the watcher is never lost — printing `settled <target> <state>`. After
+settle between your read and the watcher is never lost (under herdr-core, a change made without a turn in those seconds is not seen: RUNTIMES.md, *Reading under herdr-core*) — printing `settled <target> <state>`. After
 an hour with no settle it exits 3, and it exits 1 when a session is gone or a forge stays
 unreadable. A parked launch's session is free and gets no watcher. A host without background
 commands runs the same check itself at a long interval.
@@ -395,12 +439,13 @@ covers them and every held session. Without `+ watch`, go to Stage 5.
 
 The watcher exited. `settled <target> <state>` names what to act on: a session by its state, read
 (*Reading a session*, below), a review request or a pipeline by its own bullet. On exit 3, the hour
-ran out: read every session in flight the same way, because a session whose turn ended without an
+ran out: read every session in flight or waiting on a dialog the same way, because a session whose turn ended without an
 outcome line can still show an old pause line.
 
 - **`working`**, a held target: the user answered or resumed it in its pane. It is in flight again.
 - **`blocked`**: a permission prompt or a question on that pane. Tell the user the repository, its
-  pane or tab, and what the screen asks. It is still in flight.
+  pane or tab, and what the screen asks, with its reported kind and message under herdr-core. It is
+  still in flight.
 - **`idle` or `done`, not prompted yet**: the dialog that held its start is answered. Send its launch
   line now (Stage 3, step 3) only while the launch is still ready (Stage 2); otherwise it waits like
   any other launch and goes out on a later wake or `/conduct` once it is ready.
@@ -414,8 +459,8 @@ outcome line can still show an old pause line.
     where it qualifies (Stage 2) or held; the user may answer in that tab or through you.
   - No outcome line: the turn ended without saying how, through an API error, a usage limit, an
     interrupt or a context limit. Tell the user, with the screen's last lines. It is held.
-- **`unknown`**, or exit 1 (the session is gone): read the pane and tell the user. Send a launch line
-  again only after the pane shows it never arrived.
+- **`unknown`** or **`no-agent`** (herdr-core), or exit 1 (the session is gone): read the pane and
+  tell the user. Send a launch line again only after the pane shows it never arrived.
 - **`<folder>!<n>` merged**: watch `<folder>@<commit>` in its place. Closed: tell the user.
 - **`<folder>@<sha>`**: `success` is a line of the report; any other state goes to the user with its
   `url`.
@@ -434,19 +479,28 @@ targets left. Nothing left to watch means no watcher, and under `+ watch` Stage 
 **Reading a session**: `bash <this skill's directory>/scripts/read-session.sh <name>` (or
 `read-session.ps1 <name>`) prints its `status`, its `seq`, its `outcome` line or `none`,
 `user-turn-after` (`yes` when the user typed or answered after its last message) and that message
-verbatim, from the transcript herdr names; the screen follows where the session is blocked, unknown
-or has no transcript. That one call is the read; `herdr agent read` is for a screen it leaves
-unclear.
+verbatim, from the transcript herdr names under the herdr TUI, or the one the script finds from the
+terminal's folder under herdr-core (its header gives the rule); the screen follows where the session
+is blocked, unknown or has no transcript. Under herdr-core a terminal holding no agent reads
+`no-agent`, and `error` reads as `done` (RUNTIMES.md, *Reading under herdr-core*). That one call is
+the read; a screen read (RUNTIMES.md, *Read the screen*) is for a screen it leaves unclear.
 
 **Relay**: besides `/clear`, `/compact`, `/model`, `/effort` and launch lines, the only input you give a session is what
 the user tells you to send, verbatim. Before relaying a session's question or stop, read it again:
 one already `working`, or with `user-turn-after yes`, was answered in its pane, and nothing is
-relayed. Send text with `herdr agent prompt <name> '<text>'` and a dialog choice with `herdr agent
-send-keys`, never with `--wait`: waiting is the watcher's work, and a second waiter is a second
+relayed. Send text as RUNTIMES.md, *Relay text*, gives it and a dialog choice as keys (*Send
+keys*), never with a wait: waiting is the watcher's work, and a second waiter is a second
 process. A new instruction from the user to an idle session that is neither its launch nor an
-answer to its question goes after `herdr agent prompt <name> '/compact' --wait`, the one `--wait`
+answer to its question goes after `/compact` sent with its wait (*Prompt and wait*), the one wait
 you use, since it returns when the compact ends; the instruction then stands on its own.
 Approvals, answers and go-aheads you were not given wait for the user.
+
+Under herdr-core, launch lines, command lines, `/clear` and `/compact` go only to a session that
+reads `idle`, or `done` once its turn has ended, and are never forced, so none of them can answer a
+dialog: `hc` refuses a send to a blocked session (RUNTIMES.md, *Sending under herdr-core*). The
+user's verbatim text is forced only into a blocked session whose dialog asks for text, and a
+dialog choice goes as keys. Every send of yours arrives untagged, since each is the user's
+instruction relayed, never an agent's report (RUNTIMES.md, *Sends arrive untagged*).
 
 ## Stage 5 — Stop
 
@@ -460,8 +514,11 @@ The report names each launch with its state, what every open launch waits on and
 parked launch as *A parked launch* (Stage 2) says, each repository occupied by a session outside the
 run order as *Occupied by a session outside the run order* (Stage 2) says, each
 relayed question still unanswered, and the next `/conduct` line — without `+ watch`, the line to run
-once a session settles. It names the sessions still running, read from `herdr agent list` at the
-stop because the user may have closed one meanwhile, by pane label or tab, and marks as safe
+once a session settles. It names the sessions still running, read from your runtime's list
+(RUNTIMES.md, *List sessions*) at the
+stop because the user may have closed one meanwhile, by pane label or tab: under herdr-core a
+slot's `conduct.slot` label, read with `hc get <terminal> --json` per terminal, since `hc ls`
+carries no labels. It marks as safe
 to close each one whose repository has no launch left: an idle session still holds memory. The slots
 stay open at the stop, and closing them is the user's. A wave that is not in the run order, such as
 a follow-up added after planning, is named with its repository's own `/orchestrate` line for the user
@@ -477,11 +534,10 @@ that session's, so your context keeps the schedule and survives a compact.
 1. **The brief**: `conduct-side/<slug>.md` in your scratchpad (on a host without one, in the system
    temp directory), holding the request verbatim, the folder it works in, and its session's name
    and tab once it has them. It is the record a compact keeps: after one, read every brief there.
-2. **The session**, in a tab of its own: `herdr tab create --cwd <folder> --label side:<slug>
-   --no-focus`, then `herdr agent start side-<slug> --kind <host> --pane <its pane>`, with the agent
-   arguments and the dialog handling this run's sessions get (Stage 3, step 1), then
-   `herdr agent prompt side-<slug> 'Read the brief at <its absolute path> in full and carry it
-   out.'`.
+2. **The session**, in a tab of its own in that folder, labelled `side:<slug>` (RUNTIMES.md,
+   *Create a tab*), started there as `side-<slug>` (*Start a session*), with the agent
+   arguments and the dialog handling this run's sessions get (Stage 3, step 1), then prompted
+   (*Prompt*) with `'Read the brief at <its absolute path> in full and carry it out.'`.
 3. **Tracking**: it joins the watcher as `side-<slug>:<seq>`. Relay its questions as any session's
    (*Relay*, Stage 4), and report each settle in one line, its outcome or its question. It ends when
    the user closes its tab.
@@ -499,7 +555,8 @@ without a brief: the command is the whole instruction.
    With neither, ask.
 2. **The pane**: the one the user names (a slot, a repository's own pane, a side task's tab);
    otherwise that repository's pane or slot; otherwise a new slot (Stage 3, *The slots*), replacing a
-   free one when all three exist; and with none free, a tab of its own labelled `side:<slug>`. Read
+   free one when all three exist; and with none free, a tab of its own labelled `side:<slug>`
+   (RUNTIMES.md, *Create a tab*). Read
    its session first (*Reading a session*): one in flight, held or blocked is not free, so say so and
    ask where else. A free session gets `/clear` first (Stage 3, step 2) unless the user asked to keep
    its conversation.
@@ -508,7 +565,7 @@ without a brief: the command is the whole instruction.
    (on Claude Code, `--model <model>` and `--effort <level>`). A session already running gets
    `/model <model>` and `/effort <level>` as prompts instead, and its status line shows both before
    the command goes.
-4. **The prompt**: `herdr agent prompt <name> '<command line>'`, as in Stage 3, step 3.
+4. **The prompt**: the command line (RUNTIMES.md, *Prompt*), as in Stage 3, step 3.
 5. **Tracking**: a grilling session (`/grill-to-waves`, `/grilling`) is the user's conversation in
    its pane and joins no watcher; the user tells you when it is done. Every other command's session
    joins the watcher as `<name>:<seq>`, and each settle is one line of your report, its outcome or its
