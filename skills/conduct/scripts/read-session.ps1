@@ -71,7 +71,7 @@ class ReverseLineReader {
     }
 
     [string] Next() {
-        while ($this.End -gt 0 -or $this.Position -gt 0) {
+        while ($this.HasLine()) {
             $newline = if ($this.End -gt 0) { [Array]::LastIndexOf($this.Buffer, [byte]10, $this.End - 1) } else { -1 }
             if ($newline -lt 0 -and $this.Position -gt 0) {
                 $this.Fill()
@@ -96,6 +96,7 @@ class ReverseLineReader {
         $this.End = $next.Length
     }
 
+    [bool] HasLine() { return $this.End -gt 0 -or $this.Position -gt 0 }
     [void] Close() { $this.Stream.Dispose() }
 }
 
@@ -153,9 +154,8 @@ function Find-LastMessage([string]$Path, [string]$Kind) {
     $state = @{ Found = $false; Human = $false; Answers = @(); Texts = @(); Asks = @(); Id = $null }
     $reader = [ReverseLineReader]::new($Path)
     try {
-        $number = 0
-        while ($null -ne ($line = $reader.Next())) {
-            $number++
+        for ($number = 1; $reader.HasLine(); $number++) {
+            $line = $reader.Next()
             if (-not $line.Trim()) { continue }
             $entry = ConvertTo-Entry $line $Kind $number
             if ($null -eq $entry) { continue }
