@@ -43,7 +43,10 @@ is judged in the *pane unreadable* column and asks.
 
 **A pane read under herdr-core** maps what `hc get <pane> --json` says onto the readings the table
 above takes. The first row that matches decides, so a reported status is read before the
-foreground: a session that `hc run` started directly is its terminal's own process.
+foreground: a session that `hc run` started directly is its terminal's own process. herdr-core
+clears a status only where a root interactive shell returns to the foreground, and a program
+started directly keeps its status until it exits, so the *holds no agent* row matches only a root
+shell back at its prompt after a reporting program.
 
 | herdr-core says | The table reads it as |
 |---|---|
@@ -51,8 +54,8 @@ foreground: a session that `hc run` started directly is its terminal's own proce
 | status (`status.state`) `working` or `blocked` | `working` or `blocked` |
 | status `idle` or `done` | `idle` or `done`: the last outcome line decides |
 | status `error` | `idle` or `done`: the turn ended, and the last outcome line decides |
-| running (`state` is `live`), no reported status (`status` is null), its foreground the terminal's own process (`foreground.pid` equals `pid`) | holds no agent |
-| running, no reported status, any other foreground or none | `unknown`: ask |
+| running (`state` is `live`), no status now (`status` is null), it has reported before (`reported` is true), and its foreground is the terminal's own process (`foreground.pid` equals `pid`) | holds no agent |
+| running, no status now, and the row above does not match: a silent program that `hc run` started directly, or a root shell that never hosted a reporting program | `unknown`: ask |
 
 Any other status word, and an `hc get` that fails in any other way, is read as `unknown`, which
 asks. The last outcome line comes from the session read (`/conduct` Stage 4, *Reading a session*),
