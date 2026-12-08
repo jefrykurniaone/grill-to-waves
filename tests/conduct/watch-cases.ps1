@@ -131,10 +131,10 @@ Invoke-Case 'watch, herdr-core: the pause line is waited through, and the turn b
     Assert-Run (Invoke-WcWatch 't5:4') 0 @('settled t5 done', $settled) $calls
 }
 
-function Test-WcTui([bool]$Nested) {
+function Test-WcTui([bool]$IsNested) {
     $agent = '{"result":{"agent":{"agent":"claude","agent_status":"done","state_change_seq":9}}}'
     Use-Tui
-    if ($Nested) { Use-Core 't9' }
+    if ($IsNested) { Use-Core 't9' }
     Set-Fixture @(
         @{ program = 'herdr'; args = @('agent', 'get', 'repo-a'); stdout = $agent },
         @{ program = 'herdr'; argsPrefix = @('agent', 'read', 'repo-a'); stdout = $wcDone }

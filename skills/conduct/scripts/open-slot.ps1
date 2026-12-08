@@ -47,6 +47,9 @@ param(
 )
 
 $slotPrefix = 'conduct:'
+$spaceLabel = 'herdr.space'
+$tabLabel = 'herdr.tab'
+$slotLabel = 'conduct.slot'
 $ratio = '0.5'
 $maxPanes = 4
 $minWidth = 120
@@ -57,7 +60,7 @@ $endWaitSeconds = 10
 $pollSeconds = 1
 $maxNameTries = 50
 $hcNotFound = 3
-$onCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
+$isCore = [bool]$env:HC_TERMINAL_ID -and $env:HERDR_ENV -ne '1'
 
 function Exit-With([int]$Code, [string]$Message) {
     [Console]::Error.WriteLine($Message)
@@ -180,10 +183,10 @@ function Get-Label($Terminal, [string]$Key) {
 
 function Get-CorePlace {
     $terminal = Invoke-Hc get $env:HC_TERMINAL_ID --json
-    $script:space = Get-Label $terminal 'herdr.space'
-    $script:tab = Get-Label $terminal 'herdr.tab'
+    $script:space = Get-Label $terminal $spaceLabel
+    $script:tab = Get-Label $terminal $tabLabel
     if ($script:space -and $script:tab) { return }
-    Exit-With 2 "open-slot.ps1: terminal $env:HC_TERMINAL_ID carries no herdr.space and herdr.tab labels: run inside a terminal of the app's tab"
+    Exit-With 2 "open-slot.ps1: terminal $env:HC_TERMINAL_ID carries no $spaceLabel and $tabLabel labels: run inside a terminal of the app's tab"
 }
 
 function Get-CoreTerminal([string]$Address) {
@@ -196,12 +199,12 @@ function Get-CoreTerminal([string]$Address) {
 }
 
 function Get-CoreSlot {
-    $listed = @((Invoke-Hc ls --json --label "herdr.tab=$script:tab").terminals)
+    $listed = @((Invoke-Hc ls --json --label "$tabLabel=$script:tab").terminals)
     $slots = @()
     foreach ($entry in $listed) {
         if (-not $entry) { continue }
         $terminal = Get-CoreTerminal $entry.address
-        if ($terminal -and $null -ne (Get-Label $terminal 'conduct.slot')) { $slots += $terminal }
+        if ($terminal -and $null -ne (Get-Label $terminal $slotLabel)) { $slots += $terminal }
     }
     return $slots
 }
@@ -217,7 +220,7 @@ function Wait-CoreFinished([string]$Address) {
 
 function Remove-CoreSlot($Slots) {
     $target = @($Slots | Where-Object { $_.address -ceq $Replace -or $_.name -ceq $Replace }) | Select-Object -First 1
-    if (-not $target) { Exit-With 3 "refused: '$Replace' is not a conduct.slot terminal of this tab" }
+    if (-not $target) { Exit-With 3 "refused: '$Replace' is not a $slotLabel terminal of this tab" }
     [void](Invoke-Hc kill $target.address)
     Wait-CoreFinished $target.address
     [void](Invoke-Hc rm $target.address)
@@ -225,7 +228,7 @@ function Remove-CoreSlot($Slots) {
 
 function Invoke-CoreRun([string]$Name) {
     $run = @('run', '--bg', '--json', '--name', $Name, '--cwd', $Root, '--outlive-parent', '--no-notify',
-        '--label', "herdr.space=$script:space", '--label', "herdr.tab=$script:tab", '--label', "conduct.slot=$Folder", 'claude')
+        '--label', "$spaceLabel=$script:space", '--label', "$tabLabel=$script:tab", '--label', "$slotLabel=$Folder", 'claude')
     $run += @($AgentArgs -split '\s+' | Where-Object { $_ })
     $text = (& hc @run 2>&1 | ForEach-Object { "$_" }) -join "`n"
     return @{ Code = $LASTEXITCODE; Text = $text }
@@ -277,8 +280,8 @@ function Open-UnderCore {
     exit 4
 }
 
-if ($onCore -and $Kind -ne 'claude') { Exit-With 2 "open-slot.ps1: -Kind $Kind is not supported under herdr-core: it starts Claude Code only" }
-if (-not $onCore -and -not $Conductor) { Exit-With 2 'open-slot.ps1: no conductor pane: run inside herdr or pass -Conductor' }
+if ($isCore -and $Kind -ne 'claude') { Exit-With 2 "open-slot.ps1: -Kind $Kind is not supported under herdr-core: it starts Claude Code only" }
+if (-not $isCore -and -not $Conductor) { Exit-With 2 'open-slot.ps1: no conductor pane: run inside herdr or pass -Conductor' }
 if (-not (Test-Path -LiteralPath $Root -PathType Container)) { Exit-With 2 "open-slot.ps1: '$Root' is not a directory" }
 
-if ($onCore) { Open-UnderCore } else { Open-UnderTui }
+if ($isCore) { Open-UnderCore } else { Open-UnderTui }

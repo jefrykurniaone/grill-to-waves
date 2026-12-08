@@ -7,11 +7,11 @@ $rsReadCall = 'hc read t5 --lines 40'
 $rsMerged = "All merged.`n`norchestrate: done - 2 tickets merged"
 $rsMergedLines = @('outcome orchestrate: done - 2 tickets merged', 'user-turn-after no', 'message', 'All merged.', '', 'orchestrate: done - 2 tickets merged')
 
-function New-RsTerminal($Status, [bool]$Reported, [long]$ForegroundPid, [long]$Turn, [long]$Changed) {
+function New-RsTerminal($Status, [bool]$IsReported, [long]$ForegroundPid, [long]$Turn, [long]$Changed) {
     return @{
         address = 't5'; name = 'repo-a'; state = 'live'; argv = @('claude'); cwd = 'C:\Users\u'; pid = 4100
         foreground = @{ pid = $ForegroundPid; name = 'claude'; argv = @('claude'); cwd = $rsFolder }
-        reported = $Reported; status = $Status; status_ms = $Changed; created_ms = $rsCreated; turn = $Turn; labels = @{}
+        reported = $IsReported; status = $Status; status_ms = $Changed; created_ms = $rsCreated; turn = $Turn; labels = @{}
     }
 }
 
@@ -39,10 +39,10 @@ function Test-RsStatus([string]$State, [string]$Expected) {
     Assert-RsScreenRead (Invoke-ConductScript 'read-session.ps1' @('t5')) $Expected 7
 }
 
-function Test-RsSilent([bool]$Reported, [long]$ForegroundPid, [string]$Expected) {
+function Test-RsSilent([bool]$IsReported, [long]$ForegroundPid, [string]$Expected) {
     Use-Core
     Write-Transcript "$rsDir/s1.jsonl" ($rsCreated + 2000) (Get-TurnLines ($rsCreated + 1000) 'Go' 'orchestrate: done') | Out-Null
-    Set-RsFixture (New-RsTerminal $null $Reported $ForegroundPid 3 ($rsCreated + 2000))
+    Set-RsFixture (New-RsTerminal $null $IsReported $ForegroundPid 3 ($rsCreated + 2000))
     Assert-RsScreenRead (Invoke-ConductScript 'read-session.ps1' @('t5')) $Expected 3
 }
 
