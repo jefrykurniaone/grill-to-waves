@@ -67,8 +67,8 @@ wc_case_working_not_settled() {
 wc_case_turn_not_above() {
   local settled
   under_core
-  settled="$(wc_terminal done 5)"
-  wc_fixture "$(wc_replies "$(wc_terminal done 4)" "$settled")" "$(wc_replies "$WC_SCREEN_DONE")"
+  settled="$(wc_terminal 'done' 5)"
+  wc_fixture "$(wc_replies "$(wc_terminal 'done' 4)" "$settled")" "$(wc_replies "$WC_SCREEN_DONE")"
   run_script watch.sh "${WC_FAST[@]}" t5:4
   expect_code 0
   printf 'settled t5 done\n%s\n' "$settled" | expect_out
@@ -130,7 +130,7 @@ wc_case_blocked_answered() {
 wc_case_blocked_to_working() {
   local settled
   under_core
-  settled="$(wc_terminal done 5)"
+  settled="$(wc_terminal 'done' 5)"
   wc_fixture "$(wc_replies "$(wc_terminal blocked 4)" "$(wc_terminal working 4)" "$settled")" \
     "$(wc_replies "$WC_SCREEN_DONE")"
   run_script watch.sh "${WC_FAST[@]}" t5:4
@@ -182,8 +182,8 @@ wc_case_get_fails() {
 wc_case_paused() {
   local settled
   under_core
-  settled="$(wc_terminal done 7)"
-  wc_fixture "$(wc_replies "$(wc_terminal idle 5)" "$(wc_terminal idle 5)" "$(wc_terminal done 6)" "$settled")" \
+  settled="$(wc_terminal 'done' 7)"
+  wc_fixture "$(wc_replies "$(wc_terminal idle 5)" "$(wc_terminal idle 5)" "$(wc_terminal 'done' 6)" "$settled")" \
     "$(wc_replies "$WC_SCREEN_PAUSED" "$WC_SCREEN_PAUSED" "$WC_SCREEN_DONE")"
   run_script watch.sh "${WC_FAST[@]}" t5:4
   expect_code 0

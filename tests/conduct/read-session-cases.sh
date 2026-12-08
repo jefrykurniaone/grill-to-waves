@@ -151,7 +151,7 @@ rs_case_second_session() {
   rs_fixture "$(rs_settled_terminal 8 "$((RS_CREATED + 600500))")"
   run_script read-session.sh t5
   expect_code 0
-  rs_expect_screen_read done 8
+  rs_expect_screen_read 'done' 8
 }
 
 rs_case_later_session() {
@@ -163,7 +163,7 @@ rs_case_later_session() {
   rs_fixture "$(rs_settled_terminal 2 "$((RS_CREATED + 121000))")"
   run_script read-session.sh t5
   expect_code 0
-  rs_expect_screen_read done 2
+  rs_expect_screen_read 'done' 2
 }
 
 rs_case_tui() {
@@ -190,8 +190,8 @@ rs_case_tui() {
 run_case "read-session, herdr-core: working reads as working, seq from turn" rs_case_status working working
 run_case "read-session, herdr-core: blocked reads as blocked, with the screen" rs_case_status blocked blocked
 run_case "read-session, herdr-core: idle reads as idle" rs_case_status idle idle
-run_case "read-session, herdr-core: done reads as done" rs_case_status done done
-run_case "read-session, herdr-core: error reads as done" rs_case_status error done
+run_case "read-session, herdr-core: done reads as done" rs_case_status 'done' 'done'
+run_case "read-session, herdr-core: error reads as done" rs_case_status error 'done'
 run_case "read-session, herdr-core: a status word outside the five reads as unknown" rs_case_status paused unknown
 run_case "read-session, herdr-core: a shell back at its prompt after a report holds no agent" rs_case_silent true 4100 no-agent
 run_case "read-session, herdr-core: a silent direct program reads as unknown, never as no agent" rs_case_silent false 4100 unknown

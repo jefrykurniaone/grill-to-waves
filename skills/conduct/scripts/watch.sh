@@ -178,7 +178,7 @@ core_settled() {
   [ -n "${first_reads[$i]:-}" ] || first_reads[i]="$turn $status"
   [ "${first_reads[$i]}" = "$turn blocked" ] && [[ "$status" =~ $answered_statuses ]] && return 0
   [ "$turn" -gt "${afters[$i]}" ] && [ "$status" != working ] || return 1
-  [ "$status" = idle ] || [ "$status" = done ] || return 0
+  [ "$status" = idle ] || [ "$status" = 'done' ] || return 0
   paused "${refs[$i]}" || return 0
   afters[i]="$turn"
   return 1
