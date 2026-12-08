@@ -1,20 +1,46 @@
 <#
 .SYNOPSIS
-Print what a conductor needs from one herdr agent session, in one call.
+Print what a conductor needs from one agent session, in one call, under either herdr runtime.
 
 .DESCRIPTION
-Read-only. It prints, one per line:
-  status <agent_status>            from `herdr agent get`
-  seq <state_change_seq>           the number a watcher starts from
-  transcript <path>|none           the session's transcript, from herdr's agent_session: Claude Code's
-                                   under ~/.claude/projects/, Codex's under ~/.codex/sessions/
+Read-only. The runtime is the herdr TUI where HERDR_ENV=1 and TERM_PROGRAM=herdr, herdr-core (the
+herdr app) where HC_TERMINAL_ID is set, and the TUI otherwise. Under both it prints, one per line:
+  status <state>                   the TUI: `herdr agent get`'s agent_status. herdr-core: from
+                                   `hc get <name> --json`, its status as is for working, blocked,
+                                   idle and done; error as done; no-agent where no status is
+                                   reported now, one was before (reported: true) and the foreground
+                                   pid is the terminal's pid (its shell is back); unknown otherwise
+  seq <n>                          the number a watcher starts from: state_change_seq, or turn
+  transcript <path>|none           the session's transcript: the TUI's from herdr's agent_session,
+                                   Claude Code's under ~/.claude/projects/, Codex's under
+                                   ~/.codex/sessions/; herdr-core's by the rule below
   outcome <line>|none              the last message's last line where it is an /orchestrate outcome line
   user-turn-after yes|no|unknown   whether the user typed a prompt, or answered the question dialog,
                                    after the last message
   message                          then the last assistant message, verbatim, with any question
                                    dialog's questions and options
-and, when the session is blocked or unknown, or has no transcript, `screen` and its last lines.
-Exits 1 with `gone <name>` and herdr's error when the agent is gone, 2 on a malformed argument.
+and, when the session is blocked or unknown, or has no transcript, `screen` and its last lines:
+`herdr agent read`, or `hc read <name> --lines <n>`. A screen is plain text, so Claude Code's prompt
+suggestion, the dim ghost text on its empty input line, reads there as typed: the input line is
+never evidence that the user typed anything.
+Exits 1 with `gone <name>` and herdr's error when the agent is gone, or with herdr-core's answer
+when the terminal does not exist or has finished; 2 on a malformed argument.
+
+herdr-core's transcript is Claude Code's, read only where a status is reported. The folder is the
+foreground's cwd, or the launch cwd without one. Its project directory is <config>/projects/<dir>,
+<dir> being the folder with every character but A-Z, a-z and 0-9 turned to `-`: checked against
+~/.claude/projects on Linux on 2026-12-08 (/home/u/.claude is -home-u--claude). On Windows the
+drive-letter path C:\Users\u\x is C--Users-u-x, the form anthropics/claude-code issue 85798 shows
+(~/.claude/projects/C--Users-<user>-Prosculpt/<session-id>.jsonl). The files counted are its
+top-level *.jsonl, never a subagent's in a subdirectory, modified at or after created_ms. The newest,
+the one begun last by its first record's timestamp (its mtime without one), is the transcript
+unless it is ambiguous, which prints none and the screen instead:
+  - it began over 5 s after status_ms: another session began it after this one last changed state;
+  - another counted file was modified more than 5 s after it began: two conversations ran at once,
+    such as a second live session writing during this session's latest turn.
+A /clear is never ambiguous: it moves the status, done to idle, as it begins the new file, and the
+old file's last write lands within a second after the new file's first (0.1 s measured on Linux),
+so the old file can still be the last modified.
 
 Runs under Windows PowerShell 5.1 and PowerShell 7.
 
@@ -27,6 +53,9 @@ param(
 )
 
 $outcomePattern = '^\s*orchestrate: (done|stopped|waiting on executors)'
+$onCore = [bool]$env:HC_TERMINAL_ID -and -not ($env:HERDR_ENV -eq '1' -and $env:TERM_PROGRAM -eq 'herdr')
+$coreToleranceMs = 5000
+$reportedStates = @('working', 'blocked', 'idle', 'done')
 
 class ReverseLineReader {
     hidden [System.IO.FileStream]$Stream
@@ -177,22 +206,79 @@ function Get-Transcript($Agent) {
     return $null
 }
 
+function Get-UnixMs([datetime]$Time) {
+    return ([DateTimeOffset]$Time.ToUniversalTime()).ToUnixTimeMilliseconds()
+}
+
+function Get-CoreStatus($Terminal) {
+    $state = if ($Terminal.status) { $Terminal.status.state } else { $null }
+    if ($reportedStates -contains $state) { return $state }
+    if ($state -eq 'error') { return 'done' }
+    if ($state) { return 'unknown' }
+    if ($Terminal.reported -eq $true -and $null -ne $Terminal.pid -and $Terminal.foreground.pid -eq $Terminal.pid) { return 'no-agent' }
+    return 'unknown'
+}
+
+function Get-TranscriptStart($File) {
+    $first = Select-String -LiteralPath $File.FullName -Pattern '"timestamp": *"([^"]+)"' -List | Select-Object -First 1
+    $stamp = [DateTimeOffset]::MinValue
+    $styles = [Globalization.DateTimeStyles]::AssumeUniversal
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    if ($first -and [DateTimeOffset]::TryParse($first.Matches[0].Groups[1].Value, $culture, $styles, [ref]$stamp)) { return $stamp.ToUnixTimeMilliseconds() }
+    return Get-UnixMs $File.LastWriteTimeUtc
+}
+
+function Get-CoreTranscript($Terminal) {
+    $folder = if ($Terminal.foreground -and $Terminal.foreground.cwd) { $Terminal.foreground.cwd } else { $Terminal.cwd }
+    $config = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
+    if (-not $folder) { return $null }
+    $dir = Join-Path (Join-Path $config 'projects') ($folder -creplace '[^A-Za-z0-9]', '-')
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+    $counted = @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File -ErrorAction SilentlyContinue |
+            Where-Object { (Get-UnixMs $_.LastWriteTimeUtc) -ge [double]$Terminal.created_ms } |
+            ForEach-Object { [pscustomobject]@{ File = $_; Begun = (Get-TranscriptStart $_) } } |
+            Sort-Object Begun -Descending)
+    if ($counted.Count -eq 0) { return $null }
+    $begun = $counted[0].Begun
+    if ($begun -gt [double]$Terminal.status_ms + $coreToleranceMs) { return $null }
+    $late = @($counted | Select-Object -Skip 1 | Where-Object { (Get-UnixMs $_.File.LastWriteTimeUtc) -gt $begun + $coreToleranceMs })
+    if ($late.Count -gt 0) { return $null }
+    return $counted[0].File.FullName
+}
+
 function Read-Screen([string]$Agent, [int]$Count) {
+    if ($onCore) { return (& hc read $Agent --lines $Count 2>&1 | ForEach-Object { "$_" }) }
     return (& herdr agent read $Agent --source recent-unwrapped --lines $Count 2>&1 | ForEach-Object { "$_" })
 }
 
-$text = (& herdr agent get $Name 2>&1 | ForEach-Object { "$_" }) -join "`n"
-if ($LASTEXITCODE -ne 0) {
-    Write-Output "gone $Name"
-    Write-Output $text
-    exit 1
+if ($onCore) {
+    $text = (& hc get $Name --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    $terminal = if ($LASTEXITCODE -eq 0) { $text | ConvertFrom-Json } else { $null }
+    if (-not $terminal -or $terminal.state -ne 'live') {
+        Write-Output "gone $Name"
+        Write-Output $text
+        exit 1
+    }
+    $status = Get-CoreStatus $terminal
+    $seq = $terminal.turn
+    $transcript = if ($reportedStates -contains $status) { Get-CoreTranscript $terminal } else { $null }
+    $kind = 'claude'
+} else {
+    $text = (& herdr agent get $Name 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "gone $Name"
+        Write-Output $text
+        exit 1
+    }
+    $agent = ($text | ConvertFrom-Json).result.agent
+    $transcript = Get-Transcript $agent
+    $kind = if ($agent.agent -eq 'codex') { 'codex' } else { 'claude' }
+    $status = $agent.agent_status
+    $seq = $agent.state_change_seq
 }
-$agent = ($text | ConvertFrom-Json).result.agent
-$transcript = Get-Transcript $agent
-$kind = if ($agent.agent -eq 'codex') { 'codex' } else { 'claude' }
 
-Write-Output "status $($agent.agent_status)"
-Write-Output "seq $($agent.state_change_seq)"
+Write-Output "status $status"
+Write-Output "seq $seq"
 Write-Output "transcript $(if ($transcript) { $transcript } else { 'none' })"
 if ($transcript) {
     $state = Find-LastMessage $transcript $kind
@@ -202,7 +288,7 @@ if ($transcript) {
     Write-Output "user-turn-after $(Get-Answered $state)"
     Write-Output 'message'
     Write-Output $message
-    if (@('blocked', 'unknown') -notcontains $agent.agent_status) { exit 0 }
+    if (@('blocked', 'unknown') -notcontains $status) { exit 0 }
     $screen = Read-Screen $Name $Lines
 } else {
     $screen = Read-Screen $Name $Lines
