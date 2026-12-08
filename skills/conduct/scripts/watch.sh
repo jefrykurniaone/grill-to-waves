@@ -30,7 +30,10 @@
 # is no reading, neither a settle nor gone, and the next poll tries again until the timeout. Forge
 # targets need jq, and gh or glab; agent targets under herdr-core need jq.
 #
-# herdr-core's native waiting is not used: it covers only children and has no state condition.
+# herdr-core's native waiting is not used: `hc wait <t>` waits for one named terminal and returns when
+# it stops working or exits, which is not this condition. It has no turn-above-seq test and no
+# any-change test for a held target, cannot see the pause line, cannot watch forge targets beside
+# sessions, and returns on its own timeout (180 s by default). The watcher polls `hc get` instead.
 # `--interval` and `--timeout` (seconds; 60 and 3600) are what the tests shorten.
 #
 #   ./scripts/watch.sh [--interval <seconds>] [--timeout <seconds>] [--lines <n>] <target> ...
