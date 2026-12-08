@@ -39,10 +39,12 @@ jobs:
 
       - name: Conduct script tests under PowerShell 7
         shell: pwsh
+        timeout-minutes: 10
         run: ./tests/test-conduct-scripts.ps1
 
       - name: Conduct script tests under Windows PowerShell 5.1
         shell: powershell
+        timeout-minutes: 10
         run: ./tests/test-conduct-scripts.ps1
 
   ubuntu:
@@ -64,6 +66,7 @@ jobs:
         run: bash tests/test-release.sh
 
       - name: Conduct script tests under bash
+        timeout-minutes: 10
         run: bash tests/test-conduct-scripts.sh
 
       - name: Docs check
