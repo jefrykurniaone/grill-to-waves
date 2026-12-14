@@ -102,15 +102,23 @@ function ConvertTo-Target([string]$Text) {
     return ConvertTo-AgentTarget $Text
 }
 
+function Invoke-Read([string]$Command, [string[]]$Arguments) {
+    $items = @(& $Command @Arguments 2>&1)
+    $code = $LASTEXITCODE
+    $output = @($items | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    if ($code -ne 0) { $output += @($items | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { $_.Exception.Message }) }
+    return @{ Code = $code; Lines = $output; Text = ($output -join "`n") }
+}
+
 function Test-Paused([string]$Name, [int]$Count) {
     $screen = if ($isCore) {
-        & hc read $Name --lines $Count 2>&1 | ForEach-Object { "$_" }
+        Invoke-Read hc @('read', $Name, '--lines', $Count)
     } else {
-        & herdr agent read $Name --source recent-unwrapped --lines $Count 2>&1 | ForEach-Object { "$_" }
+        Invoke-Read herdr @('agent', 'read', $Name, '--source', 'recent-unwrapped', '--lines', $Count)
     }
-    if ($LASTEXITCODE -ne 0) { return $false }
+    if ($screen.Code -ne 0) { return $false }
     $last = $null
-    foreach ($line in $screen) {
+    foreach ($line in $screen.Lines) {
         if ($line -match $outcome) { $last = $Matches[0] }
     }
     return ($last -eq $pause)
@@ -154,8 +162,9 @@ function Test-CoreSettled($Target, [string]$Status, [long]$Turn, [int]$Count) {
 }
 
 function Get-CoreSettle($Target, [int]$Count) {
-    $text = (& hc get $Target.Ref --json 2>&1 | ForEach-Object { "$_" }) -join "`n"
-    $code = $LASTEXITCODE
+    $read = Invoke-Read hc @('get', $Target.Ref, '--json')
+    $text = $read.Text
+    $code = $read.Code
     $terminal = ConvertFrom-CoreAnswer $text
     if (($code -eq $hcNotFound -and $terminal.error.kind -eq 'not_found') -or ($code -eq 0 -and $terminal.state -eq 'finished')) {
         return @{ Code = 1; Lines = @("gone $($Target.Ref)", $text) }
@@ -169,8 +178,9 @@ function Get-CoreSettle($Target, [int]$Count) {
 
 function Get-AgentSettle($Target, [int]$Count) {
     if ($isCore) { return Get-CoreSettle $Target $Count }
-    $text = (& herdr agent get $Target.Ref 2>&1 | ForEach-Object { "$_" }) -join "`n"
-    if ($LASTEXITCODE -ne 0) { return @{ Code = 1; Lines = @("gone $($Target.Ref)", $text) } }
+    $read = Invoke-Read herdr @('agent', 'get', $Target.Ref)
+    $text = $read.Text
+    if ($read.Code -ne 0) { return @{ Code = 1; Lines = @("gone $($Target.Ref)", $text) } }
     $state = ($text | ConvertFrom-Json).result.agent
     if ($state.state_change_seq -le $Target.After) { return $null }
     if ($Target.Kind -eq 'agent') {
@@ -185,10 +195,10 @@ function Get-AgentSettle($Target, [int]$Count) {
 
 function Invoke-Forge($Target, [string]$Endpoint) {
     if ($Target.Forge -eq 'github') {
-        return & gh api --hostname $Target.Host "repos/$($Target.Path)/$Endpoint" 2>&1 | ForEach-Object { "$_" }
+        return Invoke-Read gh @('api', '--hostname', $Target.Host, "repos/$($Target.Path)/$Endpoint")
     }
     $project = $Target.Path -replace '/', '%2F'
-    return & glab api --hostname $Target.Host "projects/$project/$Endpoint" 2>&1 | ForEach-Object { "$_" }
+    return Invoke-Read glab @('api', '--hostname', $Target.Host, "projects/$project/$Endpoint")
 }
 
 function Get-ReviewState($Response) {
@@ -227,8 +237,9 @@ function Get-ForgeEndpoint($Target) {
 }
 
 function Read-Forge($Target) {
-    $text = (Invoke-Forge $Target (Get-ForgeEndpoint $Target)) -join "`n"
-    if ($LASTEXITCODE -ne 0) { return @{ Text = $text } }
+    $forge = Invoke-Forge $Target (Get-ForgeEndpoint $Target)
+    $text = $forge.Text
+    if ($forge.Code -ne 0) { return @{ Text = $text } }
     try {
         return @{ Text = $text; Response = ($text | ConvertFrom-Json) }
     } catch {

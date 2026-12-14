@@ -11,7 +11,7 @@ $isWindowsHost = ($PSVersionTable.PSVersion.Major -lt 6) -or $IsWindows
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $scratchRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('g2w-conduct-' + [guid]::NewGuid().ToString('N'))
-$stubPrograms = @('hc', 'herdr', 'herdr-app')
+$stubPrograms = @('hc', 'herdr', 'herdr-app', 'gh')
 $runtimeVariables = @('HERDR_ENV', 'TERM_PROGRAM', 'HERDR_PANE_ID', 'HERDR_SOCKET_PATH', 'HC_TERMINAL_ID',
     'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'TMUX', 'STY', 'ZELLIJ')
 $caseVariables = @('HOME', 'USERPROFILE', 'G2W_STUB_LOG', 'G2W_STUB_FIXTURE')

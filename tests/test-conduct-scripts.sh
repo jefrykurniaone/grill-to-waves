@@ -5,7 +5,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 SCRIPTS="$REPO/skills/conduct/scripts"
 STUB="$HERE/lib/stub-herdr.js"
-STUB_PROGRAMS=(hc herdr herdr-app)
+STUB_PROGRAMS=(hc herdr herdr-app gh)
 RUNTIME_VARIABLES=(HERDR_ENV TERM_PROGRAM HERDR_PANE_ID HERDR_SOCKET_PATH HC_TERMINAL_ID HC_TERMINAL_SOCKET HC_SCOPE
   CLAUDE_CONFIG_DIR CODEX_HOME TMUX STY ZELLIJ)
 NODE="$(command -v node || true)"

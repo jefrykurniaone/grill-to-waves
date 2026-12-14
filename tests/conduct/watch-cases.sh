@@ -9,6 +9,8 @@ WC_SCREEN_DONE='  All merged.
   orchestrate: done - 2 tickets merged
 > '
 WC_FAST=(--interval 1 --timeout 20)
+WC_PULL='gh api --hostname github.com repos/acme/widgets/pulls/7'
+WC_HINT='Tip: gh event listen waits for the pull request. Events carry no details; read the pull request.'
 
 wc_terminal() {
   jq -cn --arg state "$1" --argjson turn "$2" '
@@ -179,6 +181,52 @@ wc_case_get_fails() {
   wc_expect_calls "$WC_GET" "$WC_GET" "$WC_GET"
 }
 
+wc_case_get_stderr_beside_answer() {
+  local settled
+  under_core
+  settled="$(wc_terminal idle 5)"
+  jq -n --arg settled "$settled" --arg hint "$WC_HINT" --arg screen "$WC_SCREEN_DONE" '{calls: [
+    {program: "hc", args: ["get", "t5", "--json"], stdout: $settled, stderr: $hint},
+    {program: "hc", args: ["read", "t5", "--lines", "25"], stdout: $screen}]}' | fixture
+  run_script watch.sh "${WC_FAST[@]}" t5:4
+  expect_code 0
+  printf 'settled t5 idle\n%s\n' "$settled" | expect_out
+  wc_expect_calls "$WC_GET" "$WC_READ"
+}
+
+wc_repo() {
+  git init -q "$CASE_DIR/repo"
+  git -C "$CASE_DIR/repo" remote add origin https://github.com/acme/widgets.git
+  printf '%s!7' "$CASE_DIR/repo"
+}
+
+wc_pull_fixture() {
+  jq -n --argjson replies "$1" '{calls: [
+    {program: "gh", args: ["api", "--hostname", "github.com", "repos/acme/widgets/pulls/7"], replies: $replies}]}' | fixture
+}
+
+wc_case_forge_hint() {
+  local target
+  target="$(wc_repo)"
+  wc_pull_fixture "$(jq -cn --arg hint "$WC_HINT" '[
+    {stdout: "{\"state\":\"open\",\"merged\":false}", stderr: $hint},
+    {stdout: "{\"state\":\"closed\",\"merged\":true,\"merge_commit_sha\":\"abc123\"}", stderr: $hint}]')"
+  run_script watch.sh "${WC_FAST[@]}" "$target"
+  expect_code 0
+  printf 'settled %s merged\ncommit abc123\n' "$target" | expect_out
+  wc_expect_calls "$WC_PULL" "$WC_PULL"
+}
+
+wc_case_forge_unreadable() {
+  local target
+  target="$(wc_repo)"
+  wc_pull_fixture '[{"stdout": "{\"message\":\"Not Found\",\"status\":\"404\"}", "stderr": "gh: Not Found (HTTP 404)", "exit": 1}]'
+  run_script watch.sh "${WC_FAST[@]}" "$target"
+  expect_code 1
+  printf 'unreadable %s\n{"message":"Not Found","status":"404"}\ngh: Not Found (HTTP 404)\n' "$target" | expect_out
+  wc_expect_calls "$WC_PULL" "$WC_PULL" "$WC_PULL"
+}
+
 wc_case_paused() {
   local settled
   under_core
@@ -218,6 +266,10 @@ run_case "watch, herdr-core: a target first polled blocked does not settle on wo
 run_case "watch, herdr-core: a terminal that does not exist is gone" wc_case_gone_missing
 run_case "watch, herdr-core: a finished terminal is gone" wc_case_gone_finished
 run_case "watch, herdr-core: a failed hc get is no reading, never gone, and polling goes on" wc_case_get_fails
+run_case "watch, herdr-core: what hc get writes to stderr beside a good answer is not parsed" \
+  wc_case_get_stderr_beside_answer
 run_case "watch, herdr-core: the pause line is waited through, and the turn becomes the baseline" wc_case_paused
 run_case "watch, herdr TUI: a session past its seq settles as before" wc_case_tui
 run_case "watch, herdr TUI: the TUI wins inside a herdr-core terminal" wc_case_tui nested
+run_case "watch, GitHub: a hint gh api writes to stderr beside a good answer is not parsed" wc_case_forge_hint
+run_case "watch, GitHub: a failed gh api read three times is unreadable, with gh's error" wc_case_forge_unreadable
