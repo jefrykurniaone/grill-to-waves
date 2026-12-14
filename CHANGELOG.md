@@ -5,6 +5,33 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.3.1 — 2026-12-14
+
+A patch release.
+
+### After updating
+
+Nothing to do.
+
+### Fixed
+
+- **`conduct`:** the watcher settles a GitHub pull request again. It parses only what `gh api`,
+  `glab api`, `hc get` and `herdr agent get` write to stdout, so the hint a recent `gh` writes to
+  stderr no longer turns every `<folder>!<n>` target `unreadable`.
+
+## 2026-12-14 — the watcher reads a pull request past gh's hint
+
+### Fixed
+
+- **`conduct`:** `scripts/watch.*` parse only what `gh api`, `glab api`, `hc get` and `herdr agent
+  get` write to stdout. A recent `gh` writes a hint about `gh event listen` to stderr when it reads
+  a pull request, the watcher read that hint into the JSON, and every `<folder>!<n>` target on
+  GitHub ended `unreadable`. A failed read still reports the command's stderr, after its stdout.
+
+### After updating
+
+Nothing to do.
+
 ## v0.3.0 — 2026-12-08
 
 A minor release: `orchestrate` and `conduct` run under the herdr app (herdr-core, driven with `hc`)

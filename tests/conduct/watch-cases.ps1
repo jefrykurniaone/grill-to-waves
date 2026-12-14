@@ -3,6 +3,8 @@ $wcRead = 'hc read t5 --lines 25'
 $wcPaused = "  Wave 2 merged.`n  orchestrate: waiting on executors`n> "
 $wcDone = "  All merged.`n  orchestrate: done - 2 tickets merged`n> "
 $wcFast = @('-IntervalSeconds', '1', '-TimeoutSeconds', '20')
+$wcPull = 'gh api --hostname github.com repos/acme/widgets/pulls/7'
+$wcHint = 'Tip: gh event listen waits for the pull request. Events carry no details; read the pull request.'
 
 function New-WcTerminal([string]$State, [long]$Turn) {
     return ConvertTo-CompactJson @{
@@ -123,6 +125,16 @@ Invoke-Case 'watch, herdr-core: a failed hc get is no reading, never gone, and p
     Assert-Run (Invoke-WcWatch 't5:4') 0 @('settled t5 blocked', $blocked) @($wcGet, $wcGet, $wcGet)
 }
 
+Invoke-Case 'watch, herdr-core: what hc get writes to stderr beside a good answer is not parsed' {
+    Use-Core
+    $settled = New-WcTerminal 'idle' 5
+    Set-Fixture @(
+        @{ program = 'hc'; args = @('get', 't5', '--json'); stdout = $settled; stderr = $wcHint },
+        @{ program = 'hc'; args = @('read', 't5', '--lines', '25'); stdout = $wcDone }
+    )
+    Assert-Run (Invoke-WcWatch 't5:4') 0 @('settled t5 idle', $settled) @($wcGet, $wcRead)
+}
+
 Invoke-Case 'watch, herdr-core: the pause line is waited through, and the turn becomes the baseline' {
     Use-Core
     $settled = New-WcTerminal 'done' 7
@@ -145,3 +157,30 @@ function Test-WcTui([bool]$IsNested) {
 
 Invoke-Case 'watch, herdr TUI: a session past its seq settles as before' { Test-WcTui $false }
 Invoke-Case 'watch, herdr TUI: the TUI wins inside a herdr-core terminal' { Test-WcTui $true }
+
+function New-WcRepo {
+    $repo = Join-Path $script:caseDir 'repo'
+    & git init -q $repo | Out-Null
+    & git -C $repo remote add origin https://github.com/acme/widgets.git | Out-Null
+    return "$repo!7"
+}
+
+function Set-WcPullFixture($Replies) {
+    Set-Fixture @(@{ program = 'gh'; args = @('api', '--hostname', 'github.com', 'repos/acme/widgets/pulls/7'); replies = @($Replies) })
+}
+
+Invoke-Case 'watch, GitHub: a hint gh api writes to stderr beside a good answer is not parsed' {
+    $target = New-WcRepo
+    Set-WcPullFixture @(
+        @{ stdout = '{"state":"open","merged":false}'; stderr = $wcHint },
+        @{ stdout = '{"state":"closed","merged":true,"merge_commit_sha":"abc123"}'; stderr = $wcHint }
+    )
+    Assert-Run (Invoke-WcWatch $target) 0 @("settled $target merged", 'commit abc123') @($wcPull, $wcPull)
+}
+
+Invoke-Case "watch, GitHub: a failed gh api read three times is unreadable, with gh's error" {
+    $target = New-WcRepo
+    Set-WcPullFixture @(@{ stdout = '{"message":"Not Found","status":"404"}'; stderr = 'gh: Not Found (HTTP 404)'; 'exit' = 1 })
+    $expected = @("unreadable $target", '{"message":"Not Found","status":"404"}', 'gh: Not Found (HTTP 404)')
+    Assert-Run (Invoke-WcWatch $target) 1 $expected @($wcPull, $wcPull, $wcPull)
+}

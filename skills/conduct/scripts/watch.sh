@@ -54,16 +54,8 @@ interval=60
 timeout=3600
 lines=25
 max_failures=3
-targets=()
-kinds=()
-refs=()
-afters=()
-forges=()
-hosts=()
-paths=()
-failures=()
-held_seen=()
-first_reads=()
+targets=() kinds=() refs=() afters=() forges=() hosts=() paths=() failures=() held_seen=() first_reads=()
+stderr_file="$(mktemp)" && trap 'rm -f "$stderr_file"' EXIT
 
 is_number() {
   case "$1" in '' | *[!0-9]*) return 1 ;; esac
@@ -137,6 +129,14 @@ while [ "$#" -gt 0 ]; do
 done
 [ "${#targets[@]}" -gt 0 ] || usage
 
+read_out() {
+  local out code=0
+  out="$("$@" 2>"$stderr_file")" || code=$?
+  [ "$code" = 0 ] || out="${out:+$out$'\n'}$(<"$stderr_file")"
+  printf '%s\n' "$out"
+  return "$code"
+}
+
 read_screen() {
   [ "$runtime" = core ] && { hc read "$1" --lines "$lines" 2>/dev/null; return; }
   herdr agent read "$1" --source recent-unwrapped --lines "$lines" 2>/dev/null
@@ -186,7 +186,7 @@ core_settled() {
 
 poll_core() {
   local i=$1 name="${refs[$1]}" out code=0 status turn
-  out="$(hc get "$name" --json 2>&1)" || code=$?
+  out="$(read_out hc get "$name" --json)" || code=$?
   if core_gone "$code" "$out"; then
     printf 'gone %s\n%s\n' "$name" "$out"
     exit 1
@@ -201,7 +201,7 @@ poll_core() {
 poll_agent() {
   local i=$1 name="${refs[$1]}" out seq status
   [ "$runtime" = core ] && { poll_core "$i"; return; }
-  if ! out="$(herdr agent get "$name" 2>&1)"; then
+  if ! out="$(read_out herdr agent get "$name")"; then
     printf 'gone %s\n%s\n' "$name" "$out"
     exit 1
   fi
@@ -225,9 +225,9 @@ poll_agent() {
 
 forge_api() {
   if [ "${forges[$1]}" = github ]; then
-    gh api --hostname "${hosts[$1]}" "repos/${paths[$1]}/$2" 2>&1
+    read_out gh api --hostname "${hosts[$1]}" "repos/${paths[$1]}/$2"
   else
-    glab api --hostname "${hosts[$1]}" "projects/${paths[$1]//\//%2F}/$2" 2>&1
+    read_out glab api --hostname "${hosts[$1]}" "projects/${paths[$1]//\//%2F}/$2"
   fi
 }
 
