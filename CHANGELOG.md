@@ -5,6 +5,20 @@ What changed in the pipeline's rules and agent set, newest first. Releases are t
 dated entries under it, down to the previous release heading, are what that release ships. Tiers are
 named by alias only, as everywhere else in this repository.
 
+## v0.3.1 — 2026-12-14
+
+A patch release.
+
+### After updating
+
+Nothing to do.
+
+### Fixed
+
+- **`conduct`:** the watcher settles a GitHub pull request again. It parses only what `gh api`,
+  `glab api`, `hc get` and `herdr agent get` write to stdout, so the hint a recent `gh` writes to
+  stderr no longer turns every `<folder>!<n>` target `unreadable`.
+
 ## 2026-12-14 — the watcher reads a pull request past gh's hint
 
 ### Fixed
